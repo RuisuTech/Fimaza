@@ -48,11 +48,15 @@ test('clients, suppliers, products and inventory persist in Supabase', async () 
 
     result = await admin.from('clientes').insert({
       id: clientId,
-      tipo_documento: 'DNI',
-      numero_documento: String(suffix).slice(-8),
-      nombres_razon_social: `Cliente E2E ${suffix}`,
+      codigo: String(clientId),
+      nombres: `Cliente E2E ${suffix}`,
+      apellidos: 'Prueba',
+      direccion: 'Dirección E2E',
+      dni: String(suffix).slice(-8),
+      tipo_cliente: 'Persona',
       telefono: '999000111',
       correo: `cliente-${suffix}@example.com`,
+      estado: true,
     });
     expect(result.error).toBeNull();
 
@@ -97,7 +101,7 @@ test('clients, suppliers, products and inventory persist in Supabase', async () 
     expect(result.error).toBeNull();
 
     const client = await admin.from('clientes').select('*').eq('id', clientId).single();
-    expect(client.data?.nombres_razon_social).toBe(`Cliente E2E ${suffix}`);
+    expect(client.data?.nombres).toBe(`Cliente E2E ${suffix}`);
 
     const supplier = await admin.from('proveedores').select('*').eq('id', supplierId).single();
     expect(supplier.data?.razon_social).toBe(`Proveedor E2E ${suffix}`);
@@ -114,7 +118,7 @@ test('clients, suppliers, products and inventory persist in Supabase', async () 
 
     result = await admin
       .from('clientes')
-      .update({ nombres_razon_social: `Cliente E2E actualizado ${suffix}` })
+      .update({ nombres: `Cliente E2E actualizado ${suffix}` })
       .eq('id', clientId);
     expect(result.error).toBeNull();
 
@@ -132,10 +136,10 @@ test('clients, suppliers, products and inventory persist in Supabase', async () 
 
     const updatedClient = await admin
       .from('clientes')
-      .select('nombres_razon_social')
+      .select('nombres')
       .eq('id', clientId)
       .single();
-    expect(updatedClient.data?.nombres_razon_social).toBe(
+    expect(updatedClient.data?.nombres).toBe(
       `Cliente E2E actualizado ${suffix}`,
     );
 

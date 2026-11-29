@@ -17,6 +17,7 @@ import { useClients } from '@/context/ClientsContext';
 import { useCatalogs } from '@/context/CatalogsContext';
 import { useProducts } from '@/context/ProductsContext';
 import { useSales } from '@/context/SalesContext';
+import { clientDisplayName, clientDocument } from '@/lib/clients';
 import { exportPdf } from '@/lib/export';
 import { buildSaleReceiptHtml, SaleReceiptData } from '@/lib/saleReceipt';
 
@@ -50,7 +51,8 @@ export default function CarritoScreen() {
   const productVariants = variants.filter(variant => variant.id_producto === selectedProduct?.id);
   const selectedVariant = variants.find(variant => String(variant.id) === variantId);
   const selectedInventory = inventory.find(item => item.id_variante === selectedVariant?.id);
-  const selectedClient = clients.find(client => client.id === clientId) ?? clients[0];
+  const activeClients = clients.filter(client => client.estado);
+  const selectedClient = activeClients.find(client => client.id === clientId) ?? activeClients[0];
 
   const productOptions = products.map(product => ({
     label: product.nombre,
@@ -60,12 +62,13 @@ export default function CarritoScreen() {
     label: tallas.find(talla => talla.id === variant.id_talla)?.numero_talla ?? '—',
     value: String(variant.id),
   }));
-  const filteredClients = clients.filter(client => {
+  const filteredClients = activeClients.filter(client => {
     const query = clientQuery.trim().toLowerCase();
     if (!query) return false;
     return (
-      client.nombres_razon_social.toLowerCase().includes(query) ||
-      client.numero_documento.includes(query)
+      clientDisplayName(client).toLowerCase().includes(query) ||
+      (client.dni ?? '').includes(query) ||
+      (client.ruc ?? '').includes(query)
     );
   });
 
@@ -234,10 +237,10 @@ export default function CarritoScreen() {
             />
             <View style={S.clientBox}>
               <Text style={S.clientName}>
-                {selectedClient?.nombres_razon_social ?? 'Sin clientes registrados'}
+                {selectedClient ? clientDisplayName(selectedClient) : 'Sin clientes registrados'}
               </Text>
               <Text style={S.clientMeta}>
-                {selectedClient ? `${selectedClient.tipo_documento} ${selectedClient.numero_documento}` : '—'}
+                {selectedClient ? clientDocument(selectedClient) : '—'}
               </Text>
               <Text style={S.clientMeta}>{selectedClient?.correo ?? '—'}</Text>
             </View>
@@ -253,10 +256,8 @@ export default function CarritoScreen() {
                     }}
                     activeOpacity={0.8}
                   >
-                    <Text style={S.clientName}>{client.nombres_razon_social}</Text>
-                    <Text style={S.clientMeta}>
-                      {client.tipo_documento} {client.numero_documento}
-                    </Text>
+                    <Text style={S.clientName}>{clientDisplayName(client)}</Text>
+                    <Text style={S.clientMeta}>{clientDocument(client)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -310,8 +311,8 @@ export default function CarritoScreen() {
                 setLastSale({
                   comprobante: result.venta.comprobante ?? '',
                   fecha: new Date(result.venta.fecha).toLocaleString('es-PE'),
-                  cliente: selectedClient.nombres_razon_social,
-                  documentoCliente: `${selectedClient.tipo_documento} ${selectedClient.numero_documento}`,
+                  cliente: clientDisplayName(selectedClient),
+                  documentoCliente: clientDocument(selectedClient),
                   items: cart.map(line => ({
                     producto: line.productName,
                     talla: line.size,

@@ -23,7 +23,7 @@ import { useCatalogs } from '@/context/CatalogsContext';
 import { useAuth } from '@/context/AuthContext';
 import { useActivity } from '@/context/ActivityContext';
 import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
-import { buildUsername, uniqueUsername } from '@/lib/username';
+import { buildUsername, uniqueUsername, matchesUsernameRule } from '@/lib/username';
 import { isStrongPassword, PASSWORD_POLICY_MESSAGE } from '@/lib/password';
 import { Empleado } from '@/types';
 
@@ -319,6 +319,20 @@ export default function UsuariosScreen() {
       return;
     }
 
+    if (
+      !editingEmployee &&
+      typedUsername &&
+      !matchesUsernameRule(typedUsername, nombres, apellidos)
+    ) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert(
+        'error',
+        'Usuario inválido',
+        'Usa la inicial del primer nombre y la inicial del apellido paterno (ej. mp o mp1).',
+      );
+      return;
+    }
+
     if (usuario.length > 8 && (!editingEmployee || typedUsername !== editingEmployee.usuario)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert('error', 'Usuario inválido', 'El usuario debe tener como máximo 8 caracteres.');
@@ -593,7 +607,7 @@ export default function UsuariosScreen() {
                       selectionColor={PALETTE.active}
                     />
                     <Text style={styles.helpText}>
-                      Se sugiere inicial del nombre + inicial del apellido paterno (máx. 8).
+                      Se usa la inicial del nombre + la inicial del apellido paterno (máx. 8).
                     </Text>
                   </View>
 

@@ -42,18 +42,15 @@ export interface Color {
 export interface Cliente {
   id: number;
   codigo?: string;
-  tipo_documento: string;
-  numero_documento: string;
-  nombres_razon_social: string;
-  nombres?: string;
+  nombres: string;
   apellidos?: string;
   direccion?: string;
   ruc?: string;
   dni?: string;
-  tipo_cliente?: string;
+  tipo_cliente: string;
   telefono?: string;
   correo?: string;
-  estado?: boolean;
+  estado: boolean;
 }
 
 export interface Proveedor {

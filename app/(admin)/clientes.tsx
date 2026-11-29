@@ -21,6 +21,7 @@ import { gestionTabs } from '@/constants/adminTabs';
 import { useClients } from '@/context/ClientsContext';
 import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
 import { Cliente } from '@/types';
+import { clientDisplayName, clientDocument, clientInitials } from '@/lib/clients';
 
 const PALETTE = {
   page: '#f4f5f7',
@@ -54,6 +55,7 @@ type FormData = {
   dni: string;
   telefono: string;
   correo: string;
+  estado: boolean;
 };
 
 const EMPTY_FORM: FormData = {
@@ -66,6 +68,7 @@ const EMPTY_FORM: FormData = {
   dni: '',
   telefono: '',
   correo: '',
+  estado: true,
 };
 
 const TIPO_CLIENTE_OPTIONS = [
@@ -73,7 +76,10 @@ const TIPO_CLIENTE_OPTIONS = [
   { label: 'Empresa', value: 'Empresa' },
 ];
 
-const getInitial = (name: string) => name.trim().charAt(0).toUpperCase() || 'C';
+const ESTADO_OPTIONS = [
+  { label: 'Activo', value: true },
+  { label: 'Inactivo', value: false },
+];
 
 interface SelectOption<T> {
   label: string;
@@ -156,7 +162,7 @@ function SelectField<T extends string | number | boolean>({
 }
 
 export default function ClientesScreen() {
-  const { clients, addClient, updateClient, deleteClient } = useClients();
+  const { clients, addClient, updateClient, toggleClientStatus, deleteClient } = useClients();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -176,12 +182,15 @@ export default function ClientesScreen() {
     const query = search.trim().toLowerCase();
     if (!query) return clients;
     return clients.filter(client => {
-      const document = `${client.tipo_documento} ${client.numero_documento}`.toLowerCase();
+      const name = clientDisplayName(client).toLowerCase();
+      const document = clientDocument(client).toLowerCase();
       return (
-        client.nombres_razon_social.toLowerCase().includes(query) ||
+        name.includes(query) ||
         (client.nombres ?? '').toLowerCase().includes(query) ||
         (client.apellidos ?? '').toLowerCase().includes(query) ||
         (client.direccion ?? '').toLowerCase().includes(query) ||
+        (client.ruc ?? '').includes(query) ||
+        (client.dni ?? '').includes(query) ||
         document.includes(query) ||
         (client.tipo_cliente ?? '').toLowerCase().includes(query) ||
         (client.telefono ?? '').includes(query) ||
@@ -191,10 +200,12 @@ export default function ClientesScreen() {
   }, [clients, search]);
 
   const companyCount = useMemo(
-    () =>
-      clients.filter(
-        client => client.tipo_cliente === 'Empresa' || client.tipo_documento === 'RUC',
-      ).length,
+    () => clients.filter(client => client.tipo_cliente === 'Empresa').length,
+    [clients],
+  );
+
+  const activeCount = useMemo(
+    () => clients.filter(client => client.estado).length,
     [clients],
   );
 
@@ -212,14 +223,15 @@ export default function ClientesScreen() {
     setEditingClient(client);
     setForm({
       codigo: String(client.codigo ?? client.id),
-      nombres: client.nombres ?? client.nombres_razon_social,
+      nombres: client.nombres,
       apellidos: client.apellidos ?? '',
       direccion: client.direccion ?? '',
-      tipo_cliente: client.tipo_cliente ?? (client.tipo_documento === 'RUC' ? 'Empresa' : 'Persona'),
-      ruc: client.ruc ?? (client.tipo_documento === 'RUC' ? client.numero_documento : ''),
-      dni: client.dni ?? (client.tipo_documento === 'DNI' ? client.numero_documento : ''),
+      tipo_cliente: client.tipo_cliente ?? 'Persona',
+      ruc: client.ruc ?? '',
+      dni: client.dni ?? '',
       telefono: client.telefono ?? '',
       correo: client.correo ?? '',
+      estado: client.estado,
     });
   };
 
@@ -231,29 +243,21 @@ export default function ClientesScreen() {
     const ruc = form.ruc.trim();
     const dni = form.dni.trim();
     const email = form.correo.trim().toLowerCase();
+    const isEmpresa = tipoCliente === 'Empresa';
 
-    if (!nombres || !apellidos || !direccion || !tipoCliente || !email) {
+    if (!nombres || !direccion || !tipoCliente || !email || (!isEmpresa && !apellidos)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert(
         'error',
         'Datos incompletos',
-        'Completa nombres, apellidos, dirección, tipo de cliente y correo.',
+        isEmpresa
+          ? 'Completa razón social, dirección, tipo de cliente y correo.'
+          : 'Completa nombres, apellidos, dirección, tipo de cliente y correo.',
       );
       return;
     }
 
-    if (tipoCliente === 'Persona') {
-      if (!/^\d{8}$/.test(dni)) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        showAlert('error', 'DNI inválido', 'El DNI debe tener exactamente 8 dígitos.');
-        return;
-      }
-      if (ruc && !/^\d{11}$/.test(ruc)) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        showAlert('error', 'RUC inválido', 'El RUC debe tener exactamente 11 dígitos.');
-        return;
-      }
-    } else {
+    if (isEmpresa) {
       if (!/^\d{11}$/.test(ruc)) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         showAlert('error', 'RUC inválido', 'El RUC debe tener exactamente 11 dígitos.');
@@ -262,6 +266,17 @@ export default function ClientesScreen() {
       if (dni && !/^\d{8}$/.test(dni)) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         showAlert('error', 'DNI inválido', 'El DNI debe tener exactamente 8 dígitos.');
+        return;
+      }
+    } else {
+      if (!/^\d{8}$/.test(dni)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showAlert('error', 'DNI inválido', 'El DNI debe tener exactamente 8 dígitos.');
+        return;
+      }
+      if (ruc && !/^\d{11}$/.test(ruc)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showAlert('error', 'RUC inválido', 'El RUC debe tener exactamente 11 dígitos.');
         return;
       }
     }
@@ -287,13 +302,14 @@ export default function ClientesScreen() {
     const payload = {
       codigo: form.codigo.trim() || undefined,
       nombres,
-      apellidos,
+      apellidos: isEmpresa ? undefined : apellidos,
       direccion,
       tipo_cliente: tipoCliente,
       ruc: ruc || undefined,
       dni: dni || undefined,
       telefono: form.telefono.trim() || undefined,
       correo: email,
+      estado: form.estado,
     };
 
     if (editingClient) {
@@ -332,6 +348,24 @@ export default function ClientesScreen() {
     showAlert('success', 'Cliente eliminado', 'El cliente se eliminó correctamente.');
   };
 
+  const handleToggleStatus = async (client: Cliente) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const result = await toggleClientStatus(client.id);
+    if (!result.success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'No se pudo cambiar', result.error || 'Error al cambiar el estado.');
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    showAlert(
+      'success',
+      client.estado ? 'Cliente desactivado' : 'Cliente activado',
+      client.estado
+        ? 'El cliente ya no aparecerá al registrar una venta.'
+        : 'El cliente vuelve a estar disponible para ventas.',
+    );
+  };
+
   return (
     <View style={styles.page}>
       <AdminTopNav active="Gestión" />
@@ -353,8 +387,8 @@ export default function ClientesScreen() {
           <AdminSummaryChips
             items={[
               { label: 'Total', value: clients.length },
-              { label: 'Personas', value: clients.length - companyCount },
-              { label: 'Empresas', value: companyCount, tone: 'success' },
+              { label: 'Activos', value: activeCount, tone: 'success' },
+              { label: 'Empresas', value: companyCount },
             ]}
           />
 
@@ -390,30 +424,44 @@ export default function ClientesScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.rowTwo}>
-                    <View style={styles.rowHalf}>
-                      <Text style={styles.label}>Nombres</Text>
+                  {form.tipo_cliente === 'Empresa' ? (
+                    <View>
+                      <Text style={styles.label}>Razón social</Text>
                       <TextInput
                         style={styles.input}
                         value={form.nombres}
                         onChangeText={value => setForm(prev => ({ ...prev, nombres: value }))}
-                        maxLength={80}
+                        maxLength={150}
                         underlineColorAndroid="transparent"
                         selectionColor={PALETTE.active}
                       />
                     </View>
-                    <View style={styles.rowHalf}>
-                      <Text style={styles.label}>Apellidos</Text>
-                      <TextInput
-                        style={styles.input}
-                        value={form.apellidos}
-                        onChangeText={value => setForm(prev => ({ ...prev, apellidos: value }))}
-                        maxLength={80}
-                        underlineColorAndroid="transparent"
-                        selectionColor={PALETTE.active}
-                      />
+                  ) : (
+                    <View style={styles.rowTwo}>
+                      <View style={styles.rowHalf}>
+                        <Text style={styles.label}>Nombres</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={form.nombres}
+                          onChangeText={value => setForm(prev => ({ ...prev, nombres: value }))}
+                          maxLength={80}
+                          underlineColorAndroid="transparent"
+                          selectionColor={PALETTE.active}
+                        />
+                      </View>
+                      <View style={styles.rowHalf}>
+                        <Text style={styles.label}>Apellidos</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={form.apellidos}
+                          onChangeText={value => setForm(prev => ({ ...prev, apellidos: value }))}
+                          maxLength={80}
+                          underlineColorAndroid="transparent"
+                          selectionColor={PALETTE.active}
+                        />
+                      </View>
                     </View>
-                  </View>
+                  )}
 
                   <View>
                     <Text style={styles.label}>Dirección</Text>
@@ -490,6 +538,13 @@ export default function ClientesScreen() {
                     </View>
                   </View>
 
+                  <SelectField
+                    label="Estado"
+                    value={form.estado}
+                    options={ESTADO_OPTIONS}
+                    onChange={value => setForm(prev => ({ ...prev, estado: value }))}
+                  />
+
                   <View style={styles.actionsRow}>
                     <TouchableOpacity
                       style={styles.saveButton}
@@ -561,6 +616,9 @@ export default function ClientesScreen() {
                         <Text style={[styles.th, styles.colDireccion]}>Dirección</Text>
                         <Text style={[styles.th, styles.colTipo]}>Tipo</Text>
                         <Text style={[styles.th, styles.colCorreo]}>Correo</Text>
+                        <Text style={[styles.th, styles.colEstado, styles.thCenter]}>
+                          Estado
+                        </Text>
                         <Text style={[styles.th, styles.colAcciones, styles.thCenter]}>
                           Acciones
                         </Text>
@@ -585,14 +643,8 @@ export default function ClientesScreen() {
                         </View>
                       ) : (
                         filteredClients.map(client => {
-                          const nombre =
-                            client.nombres
-                              ? `${client.nombres} ${client.apellidos ?? ''}`.trim()
-                              : client.nombres_razon_social;
-                          const documento =
-                            client.ruc || client.dni
-                              ? `${client.ruc ? 'RUC' : 'DNI'} ${client.ruc || client.dni}`
-                              : `${client.tipo_documento} ${client.numero_documento}`;
+                          const nombre = clientDisplayName(client);
+                          const documento = clientDocument(client);
 
                           return (
                             <View key={client.id} style={styles.tr}>
@@ -603,7 +655,7 @@ export default function ClientesScreen() {
                               <View style={[styles.td, styles.colCliente, styles.clientCell]}>
                                 <View style={styles.avatar}>
                                   <Text style={styles.avatarText}>
-                                    {getInitial(nombre)}
+                                    {clientInitials(client)}
                                   </Text>
                                 </View>
                                 <Text style={styles.clientName} numberOfLines={2}>
@@ -621,8 +673,7 @@ export default function ClientesScreen() {
                                 {client.direccion || '—'}
                               </Text>
                               <Text style={[styles.td, styles.colTipo, styles.cellText]}>
-                                {client.tipo_cliente ||
-                                  (client.tipo_documento === 'RUC' ? 'Empresa' : 'Persona')}
+                                {client.tipo_cliente}
                               </Text>
                               <Text
                                 style={[styles.td, styles.colCorreo, styles.cellText]}
@@ -631,6 +682,26 @@ export default function ClientesScreen() {
                                 {client.correo || '—'}
                               </Text>
 
+                              <View style={[styles.td, styles.colEstado, styles.actionsCell]}>
+                                <View
+                                  style={[
+                                    styles.statusPill,
+                                    client.estado ? styles.statusActive : styles.statusInactive,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.statusText,
+                                      client.estado
+                                        ? styles.statusTextActive
+                                        : styles.statusTextInactive,
+                                    ]}
+                                  >
+                                    {client.estado ? 'Activo' : 'Inactivo'}
+                                  </Text>
+                                </View>
+                              </View>
+
                               <View style={[styles.td, styles.colAcciones, styles.actionsCell]}>
                                 <TouchableOpacity
                                   style={styles.editButton}
@@ -638,6 +709,20 @@ export default function ClientesScreen() {
                                   activeOpacity={0.8}
                                 >
                                   <Text style={styles.editButtonText}>Editar</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={[styles.editButton, client.estado && styles.deleteButton]}
+                                  onPress={() => handleToggleStatus(client)}
+                                  activeOpacity={0.8}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.editButtonText,
+                                      client.estado && styles.deleteButtonText,
+                                    ]}
+                                  >
+                                    {client.estado ? 'Desactivar' : 'Activar'}
+                                  </Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                   style={[styles.editButton, styles.deleteButton]}
@@ -916,7 +1001,7 @@ const styles = StyleSheet.create({
   },
   table: {
     width: '100%',
-    minWidth: 1040,
+    minWidth: 1180,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     borderRadius: BorderRadius.sm,
@@ -972,6 +1057,9 @@ const styles = StyleSheet.create({
   colTipo: {
     flex: 1,
   },
+  colEstado: {
+    flex: 0.9,
+  },
   colTelefono: {
     flex: 1,
   },
@@ -979,7 +1067,7 @@ const styles = StyleSheet.create({
     flex: 1.6,
   },
   colAcciones: {
-    flex: 1.2,
+    flex: 2,
   },
   clientCell: {
     flexDirection: 'row',
@@ -1032,6 +1120,27 @@ const styles = StyleSheet.create({
     color: '#b91c1c',
     fontSize: 11,
     fontWeight: FontWeight.semibold,
+  },
+  statusPill: {
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  statusActive: {
+    backgroundColor: '#dcfce7',
+  },
+  statusInactive: {
+    backgroundColor: '#f1f5f9',
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+  },
+  statusTextActive: {
+    color: '#166534',
+  },
+  statusTextInactive: {
+    color: '#64748b',
   },
   emptyRow: {
     paddingVertical: 40,

@@ -22,3 +22,15 @@ export function uniqueUsername(base: string, taken: Iterable<string>): string {
   }
   return normalizedBase;
 }
+
+export function matchesUsernameRule(
+  username: string,
+  nombres: string,
+  apellidos: string,
+): boolean {
+  const base = buildUsername(nombres, apellidos);
+  if (!base) return false;
+  const candidate = username.trim().toLowerCase();
+  if (candidate.length > 8) return false;
+  return candidate === base || new RegExp(`^${base}\\d{1,6}$`).test(candidate);
+}

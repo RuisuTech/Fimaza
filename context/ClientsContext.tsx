@@ -7,7 +7,7 @@ import { Cliente } from '@/types';
 export interface ClientInput {
   codigo?: string;
   nombres: string;
-  apellidos: string;
+  apellidos?: string;
   direccion: string;
   ruc?: string;
   dni?: string;
@@ -27,6 +27,7 @@ interface ClientsContextType {
   isLoading: boolean;
   addClient: (data: ClientInput) => Promise<MutationResult>;
   updateClient: (id: number, updates: ClientInput) => Promise<MutationResult>;
+  toggleClientStatus: (id: number) => Promise<MutationResult>;
   deleteClient: (id: number) => Promise<MutationResult>;
 }
 
@@ -36,15 +37,12 @@ function mapClient(row: any): Cliente {
   return {
     id: Number(row.id),
     codigo: row.codigo ?? undefined,
-    tipo_documento: row.tipo_documento,
-    numero_documento: row.numero_documento,
-    nombres_razon_social: row.nombres_razon_social,
-    nombres: row.nombres ?? undefined,
+    nombres: row.nombres ?? '',
     apellidos: row.apellidos ?? undefined,
     direccion: row.direccion ?? undefined,
     ruc: row.ruc ?? undefined,
     dni: row.dni ?? undefined,
-    tipo_cliente: row.tipo_cliente ?? undefined,
+    tipo_cliente: row.tipo_cliente ?? 'Persona',
     telefono: row.telefono ?? undefined,
     correo: row.correo ?? undefined,
     estado: row.estado ?? true,
@@ -52,27 +50,16 @@ function mapClient(row: any): Cliente {
 }
 
 function buildRow(data: ClientInput, id: number) {
-  const nombres = data.nombres.trim();
-  const apellidos = data.apellidos.trim();
   const tipoCliente = data.tipo_cliente?.trim() || (data.ruc?.trim() ? 'Empresa' : 'Persona');
-  const ruc = data.ruc?.trim() || null;
-  const dni = data.dni?.trim() || null;
-  const tipoDocumento = tipoCliente === 'Empresa' ? 'RUC' : 'DNI';
-  const numeroDocumento = (tipoCliente === 'Empresa' ? ruc : dni) ?? '';
-  const razonSocial =
-    `${nombres} ${apellidos}`.trim() || data.codigo?.trim() || `Cliente ${id}`;
 
   return {
     id,
     codigo: data.codigo?.trim() || String(id),
-    tipo_documento: tipoDocumento,
-    numero_documento: numeroDocumento,
-    nombres_razon_social: razonSocial,
-    nombres,
-    apellidos,
+    nombres: data.nombres.trim(),
+    apellidos: tipoCliente === 'Empresa' ? null : data.apellidos?.trim() || null,
     direccion: data.direccion?.trim() || null,
-    ruc,
-    dni,
+    ruc: data.ruc?.trim() || null,
+    dni: data.dni?.trim() || null,
     tipo_cliente: tipoCliente,
     telefono: data.telefono?.trim() || null,
     correo: data.correo?.trim().toLowerCase() || null,
@@ -114,17 +101,9 @@ export function ClientsProvider({ children }: { children: ReactNode }) {
   const addClient = async (data: ClientInput): Promise<MutationResult> => {
     const dni = data.dni?.trim() || '';
     const ruc = data.ruc?.trim() || '';
-    const tipoDocumento = data.tipo_cliente === 'Empresa' ? 'RUC' : 'DNI';
-    const numeroDocumento = tipoDocumento === 'RUC' ? ruc : dni;
 
     const duplicated = clients.some(
-      client =>
-        (dni && client.dni === dni) ||
-        (ruc && client.ruc === ruc) ||
-        (!client.dni &&
-          !client.ruc &&
-          client.tipo_documento === tipoDocumento &&
-          client.numero_documento === numeroDocumento),
+      client => (dni && client.dni === dni) || (ruc && client.ruc === ruc),
     );
 
     if (duplicated) {
@@ -162,9 +141,6 @@ export function ClientsProvider({ children }: { children: ReactNode }) {
       .from('clientes')
       .update({
         codigo: row.codigo,
-        tipo_documento: row.tipo_documento,
-        numero_documento: row.numero_documento,
-        nombres_razon_social: row.nombres_razon_social,
         nombres: row.nombres,
         apellidos: row.apellidos,
         direccion: row.direccion,
@@ -185,6 +161,28 @@ export function ClientsProvider({ children }: { children: ReactNode }) {
     return { success: true };
   };
 
+  const toggleClientStatus = async (id: number): Promise<MutationResult> => {
+    const client = clients.find(item => item.id === id);
+    if (!client) {
+      return { success: false, error: 'Cliente no encontrado' };
+    }
+
+    const nextStatus = !client.estado;
+    const { error } = await supabase
+      .from('clientes')
+      .update({ estado: nextStatus })
+      .eq('id', id);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    setClients(previous =>
+      previous.map(item => (item.id === id ? { ...item, estado: nextStatus } : item)),
+    );
+    return { success: true };
+  };
+
   const deleteClient = async (id: number): Promise<MutationResult> => {
     const { error } = await supabase.from('clientes').delete().eq('id', id);
     if (error) {
@@ -200,7 +198,16 @@ export function ClientsProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ClientsContext.Provider value={{ clients, isLoading, addClient, updateClient, deleteClient }}>
+    <ClientsContext.Provider
+      value={{
+        clients,
+        isLoading,
+        addClient,
+        updateClient,
+        toggleClientStatus,
+        deleteClient,
+      }}
+    >
       {children}
     </ClientsContext.Provider>
   );

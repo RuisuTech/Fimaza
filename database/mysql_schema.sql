@@ -50,19 +50,20 @@ CREATE TABLE IF NOT EXISTS colores (
 CREATE TABLE IF NOT EXISTS clientes (
   id BIGINT NOT NULL PRIMARY KEY,
   codigo VARCHAR(30) NULL UNIQUE,
-  tipo_documento VARCHAR(10) NOT NULL,
-  numero_documento VARCHAR(20) NOT NULL,
-  nombres_razon_social VARCHAR(150) NOT NULL,
-  nombres VARCHAR(80) NULL,
+  nombres VARCHAR(150) NOT NULL,
   apellidos VARCHAR(80) NULL,
   direccion VARCHAR(255) NULL,
   ruc VARCHAR(11) NULL UNIQUE,
   dni VARCHAR(8) NULL UNIQUE,
-  tipo_cliente VARCHAR(20) NULL,
+  tipo_cliente VARCHAR(20) NOT NULL,
   telefono VARCHAR(20) NULL,
   correo VARCHAR(100) NULL,
   estado BOOLEAN NOT NULL DEFAULT TRUE,
-  CONSTRAINT uq_clientes_documento UNIQUE (tipo_documento, numero_documento)
+  CONSTRAINT chk_clientes_tipo CHECK (tipo_cliente IN ('Persona', 'Empresa')),
+  CONSTRAINT chk_clientes_documento CHECK (
+    (tipo_cliente = 'Persona' AND dni IS NOT NULL) OR
+    (tipo_cliente = 'Empresa' AND ruc IS NOT NULL)
+  )
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS proveedores (
