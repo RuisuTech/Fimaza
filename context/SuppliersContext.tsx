@@ -12,6 +12,7 @@ interface SuppliersContextType {
     id: number,
     updates: Omit<Proveedor, 'id'>,
   ) => Promise<{ success: boolean; error?: string }>;
+  toggleSupplierStatus: (id: number) => Promise<{ success: boolean; error?: string }>;
 }
 
 const SuppliersContext = createContext<SuppliersContextType | undefined>(undefined);
@@ -21,9 +22,11 @@ function mapSupplier(row: any): Proveedor {
     id: Number(row.id),
     ruc: row.ruc,
     razon_social: row.razon_social,
+    contacto: row.contacto ?? undefined,
     telefono: row.telefono ?? undefined,
     direccion: row.direccion ?? undefined,
     email: row.email ?? undefined,
+    estado: row.estado ?? true,
   };
 }
 
@@ -72,13 +75,16 @@ export function SuppliersProvider({ children }: { children: ReactNode }) {
       id: nextId(),
       ruc,
       razon_social: data.razon_social.trim(),
+      contacto: data.contacto?.trim() || undefined,
       telefono: data.telefono?.trim() || undefined,
       direccion: data.direccion?.trim() || undefined,
       email: data.email?.trim() || undefined,
+      estado: data.estado ?? true,
     };
 
     const { error } = await supabase.from('proveedores').insert({
       ...newSupplier,
+      contacto: newSupplier.contacto ?? null,
       telefono: newSupplier.telefono ?? null,
       direccion: newSupplier.direccion ?? null,
       email: newSupplier.email ?? null,
@@ -106,9 +112,11 @@ export function SuppliersProvider({ children }: { children: ReactNode }) {
       id,
       ruc,
       razon_social: updates.razon_social.trim(),
+      contacto: updates.contacto?.trim() || undefined,
       telefono: updates.telefono?.trim() || undefined,
       direccion: updates.direccion?.trim() || undefined,
       email: updates.email?.trim() || undefined,
+      estado: updates.estado ?? true,
     };
 
     const { error } = await supabase
@@ -116,9 +124,11 @@ export function SuppliersProvider({ children }: { children: ReactNode }) {
       .update({
         ruc: nextSupplier.ruc,
         razon_social: nextSupplier.razon_social,
+        contacto: nextSupplier.contacto ?? null,
         telefono: nextSupplier.telefono ?? null,
         direccion: nextSupplier.direccion ?? null,
         email: nextSupplier.email ?? null,
+        estado: nextSupplier.estado,
       })
       .eq('id', id);
 
@@ -132,8 +142,40 @@ export function SuppliersProvider({ children }: { children: ReactNode }) {
     return { success: true };
   };
 
+  const toggleSupplierStatus = async (
+    id: number,
+  ): Promise<{ success: boolean; error?: string }> => {
+    const supplier = suppliers.find(item => item.id === id);
+    if (!supplier) {
+      return { success: false, error: 'Proveedor no encontrado' };
+    }
+
+    const nextStatus = !supplier.estado;
+    const { error } = await supabase
+      .from('proveedores')
+      .update({ estado: nextStatus })
+      .eq('id', id);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    setSuppliers(previous =>
+      previous.map(item => (item.id === id ? { ...item, estado: nextStatus } : item)),
+    );
+    return { success: true };
+  };
+
   return (
-    <SuppliersContext.Provider value={{ suppliers, isLoading, addSupplier, updateSupplier }}>
+    <SuppliersContext.Provider
+      value={{
+        suppliers,
+        isLoading,
+        addSupplier,
+        updateSupplier,
+        toggleSupplierStatus,
+      }}
+    >
       {children}
     </SuppliersContext.Provider>
   );

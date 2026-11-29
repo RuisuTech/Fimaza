@@ -55,7 +55,12 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
   const isMobile = width < 900;
   const isCompact = width < 420;
 
-  const roleLabel = user?.role === 'admin' ? 'Administrador' : 'Colaborador';
+  const roleLabel =
+    user?.role === 'admin'
+      ? 'Administrador'
+      : user?.role === 'almacenero'
+        ? 'Almacenero'
+        : 'Vendedor';
 
   const handleLogout = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

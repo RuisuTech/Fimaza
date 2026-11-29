@@ -57,10 +57,12 @@ export default function PedidosCompraScreen() {
   const [requiredDate, setRequiredDate] = useState('2026-11-30');
   const [lines, setLines] = useState<PendingLine[]>([]);
 
-  const providerOptions = suppliers.map(item => ({
-    label: item.razon_social,
-    value: String(item.id),
-  }));
+  const providerOptions = suppliers
+    .filter(item => item.estado)
+    .map(item => ({
+      label: item.razon_social,
+      value: String(item.id),
+    }));
   const productOptions = products.map(product => ({
     label: product.nombre,
     value: String(product.id),

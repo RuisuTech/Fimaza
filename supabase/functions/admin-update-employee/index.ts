@@ -49,6 +49,18 @@ Deno.serve(async req => {
     if (password && password.length < 8) {
       return json({ error: 'La contraseña debe tener al menos 8 caracteres' }, 400);
     }
+    if (
+      password &&
+      (!/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password))
+    ) {
+      return json(
+        {
+          error:
+            'La contraseña debe tener al menos 8 caracteres, una letra mayúscula, un número y un carácter especial',
+        },
+        400,
+      );
+    }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },

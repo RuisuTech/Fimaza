@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'colaborador';
+export type Role = 'admin' | 'vendedor' | 'almacenero';
 
 export interface User {
   id: string;
@@ -6,6 +6,7 @@ export interface User {
   password: string;
   name: string;
   role: Role;
+  cargoId?: number;
   employeeId?: number;
 }
 

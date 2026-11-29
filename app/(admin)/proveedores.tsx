@@ -14,6 +14,7 @@ import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
 import AdminSummaryChips from '@/components/AdminSummaryChips';
 import ModuleTabs from '@/components/admin/ModuleTabs';
+import SelectField from '@/components/admin/SelectField';
 import { gestionTabs } from '@/constants/adminTabs';
 import { useSuppliers } from '@/context/SuppliersContext';
 import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
@@ -44,23 +45,32 @@ const CARD_SHADOW = Platform.OS === 'web'
 type FormData = {
   ruc: string;
   razon_social: string;
+  contacto: string;
   telefono: string;
   direccion: string;
   email: string;
+  estado: boolean;
 };
 
 const EMPTY_FORM: FormData = {
   ruc: '',
   razon_social: '',
+  contacto: '',
   telefono: '',
   direccion: '',
   email: '',
+  estado: true,
 };
+
+const STATUS_OPTIONS = [
+  { label: 'Activo', value: 'true' },
+  { label: 'Inactivo', value: 'false' },
+];
 
 const getInitial = (name: string) => name.trim().charAt(0).toUpperCase() || 'P';
 
 export default function ProveedoresScreen() {
-  const { suppliers, addSupplier, updateSupplier } = useSuppliers();
+  const { suppliers, addSupplier, updateSupplier, toggleSupplierStatus } = useSuppliers();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
@@ -81,19 +91,15 @@ export default function ProveedoresScreen() {
     return suppliers.filter(supplier =>
       supplier.razon_social.toLowerCase().includes(query) ||
       supplier.ruc.includes(query) ||
+      (supplier.contacto ?? '').toLowerCase().includes(query) ||
       (supplier.telefono ?? '').toLowerCase().includes(query) ||
       (supplier.direccion ?? '').toLowerCase().includes(query) ||
       (supplier.email ?? '').toLowerCase().includes(query),
     );
   }, [suppliers, search]);
 
-  const emailCount = useMemo(
-    () => suppliers.filter(supplier => Boolean(supplier.email)).length,
-    [suppliers],
-  );
-
-  const phoneCount = useMemo(
-    () => suppliers.filter(supplier => Boolean(supplier.telefono)).length,
+  const activeCount = useMemo(
+    () => suppliers.filter(supplier => supplier.estado).length,
     [suppliers],
   );
 
@@ -112,15 +118,18 @@ export default function ProveedoresScreen() {
     setForm({
       ruc: supplier.ruc,
       razon_social: supplier.razon_social,
+      contacto: supplier.contacto ?? '',
       telefono: supplier.telefono ?? '',
       direccion: supplier.direccion ?? '',
       email: supplier.email ?? '',
+      estado: supplier.estado,
     });
   };
 
   const handleSave = async () => {
     const ruc = form.ruc.trim();
     const razonSocial = form.razon_social.trim();
+    const contacto = form.contacto.trim();
     const telefono = form.telefono.trim();
     const direccion = form.direccion.trim();
     const email = form.email.trim().toLowerCase();
@@ -157,9 +166,11 @@ export default function ProveedoresScreen() {
     const payload = {
       ruc,
       razon_social: razonSocial,
+      contacto: contacto || undefined,
       telefono: telefono || undefined,
       direccion: direccion || undefined,
       email: email || undefined,
+      estado: form.estado,
     };
 
     if (editingSupplier) {
@@ -185,6 +196,24 @@ export default function ProveedoresScreen() {
     handleClear();
   };
 
+  const handleToggleStatus = async (supplier: Proveedor) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const result = await toggleSupplierStatus(supplier.id);
+    if (!result.success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'No se pudo cambiar', result.error || 'Error al cambiar el estado.');
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    showAlert(
+      'success',
+      supplier.estado ? 'Proveedor desactivado' : 'Proveedor activado',
+      supplier.estado
+        ? 'El proveedor ya no aparecerá al generar pedidos de compra.'
+        : 'El proveedor vuelve a estar disponible para pedidos de compra.',
+    );
+  };
+
   return (
     <View style={styles.page}>
       <AdminTopNav active="Gestión" />
@@ -208,8 +237,8 @@ export default function ProveedoresScreen() {
           <AdminSummaryChips
             items={[
               { label: 'Total', value: suppliers.length },
-              { label: 'Con correo', value: emailCount, tone: 'success' },
-              { label: 'Con teléfono', value: phoneCount },
+              { label: 'Activos', value: activeCount, tone: 'success' },
+              { label: 'Inactivos', value: suppliers.length - activeCount, tone: 'muted' },
             ]}
           />
 
@@ -265,6 +294,20 @@ export default function ProveedoresScreen() {
                   </View>
 
                   <View>
+                    <Text style={styles.label}>Contacto</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={form.contacto}
+                      onChangeText={value => setForm(prev => ({ ...prev, contacto: value }))}
+                      placeholder="Persona de contacto"
+                      placeholderTextColor={PALETTE.textMuted}
+                      maxLength={150}
+                      underlineColorAndroid="transparent"
+                      selectionColor={PALETTE.active}
+                    />
+                  </View>
+
+                  <View>
                     <Text style={styles.label}>Dirección</Text>
                     <TextInput
                       style={styles.input}
@@ -292,6 +335,13 @@ export default function ProveedoresScreen() {
                       selectionColor={PALETTE.active}
                     />
                   </View>
+
+                  <SelectField
+                    label="Estado"
+                    value={form.estado ? 'true' : 'false'}
+                    options={STATUS_OPTIONS}
+                    onChange={value => setForm(prev => ({ ...prev, estado: value === 'true' }))}
+                  />
 
                   <View style={styles.actionsRow}>
                     <TouchableOpacity
@@ -342,9 +392,13 @@ export default function ProveedoresScreen() {
                       <View style={styles.tableHeader}>
                         <Text style={[styles.th, styles.colProveedor]}>Proveedor</Text>
                         <Text style={[styles.th, styles.colRuc]}>RUC</Text>
+                        <Text style={[styles.th, styles.colContacto]}>Contacto</Text>
                         <Text style={[styles.th, styles.colTelefono]}>Teléfono</Text>
                         <Text style={[styles.th, styles.colDireccion]}>Dirección</Text>
                         <Text style={[styles.th, styles.colCorreo]}>Correo</Text>
+                        <Text style={[styles.th, styles.colEstado, styles.thCenter]}>
+                          Estado
+                        </Text>
                         <Text style={[styles.th, styles.colAcciones, styles.thCenter]}>
                           Acciones
                         </Text>
@@ -384,6 +438,9 @@ export default function ProveedoresScreen() {
                             <Text style={[styles.td, styles.colRuc, styles.cellText]}>
                               {supplier.ruc}
                             </Text>
+                            <Text style={[styles.td, styles.colContacto, styles.cellText]}>
+                              {supplier.contacto || '—'}
+                            </Text>
                             <Text style={[styles.td, styles.colTelefono, styles.cellText]}>
                               {supplier.telefono || '—'}
                             </Text>
@@ -400,6 +457,26 @@ export default function ProveedoresScreen() {
                               {supplier.email || '—'}
                             </Text>
 
+                            <View style={[styles.td, styles.colEstado, styles.actionsCell]}>
+                              <View
+                                style={[
+                                  styles.statusPill,
+                                  supplier.estado ? styles.statusActive : styles.statusInactive,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.statusText,
+                                    supplier.estado
+                                      ? styles.statusTextActive
+                                      : styles.statusTextInactive,
+                                  ]}
+                                >
+                                  {supplier.estado ? 'Activo' : 'Inactivo'}
+                                </Text>
+                              </View>
+                            </View>
+
                             <View style={[styles.td, styles.colAcciones, styles.actionsCell]}>
                               <TouchableOpacity
                                 style={styles.editButton}
@@ -407,6 +484,23 @@ export default function ProveedoresScreen() {
                                 activeOpacity={0.8}
                               >
                                 <Text style={styles.editButtonText}>Editar</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={[
+                                  styles.toggleButton,
+                                  supplier.estado && styles.toggleButtonDanger,
+                                ]}
+                                onPress={() => handleToggleStatus(supplier)}
+                                activeOpacity={0.8}
+                              >
+                                <Text
+                                  style={[
+                                    styles.toggleButtonText,
+                                    supplier.estado && styles.toggleButtonTextDanger,
+                                  ]}
+                                >
+                                  {supplier.estado ? 'Desactivar' : 'Activar'}
+                                </Text>
                               </TouchableOpacity>
                             </View>
                           </View>
@@ -592,7 +686,7 @@ const styles = StyleSheet.create({
   },
   table: {
     width: '100%',
-    minWidth: 800,
+    minWidth: 980,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     borderRadius: BorderRadius.sm,
@@ -639,17 +733,23 @@ const styles = StyleSheet.create({
   colRuc: {
     flex: 1.3,
   },
+  colContacto: {
+    flex: 1.4,
+  },
   colTelefono: {
     flex: 1.1,
   },
   colDireccion: {
-    flex: 2,
-  },
-  colCorreo: {
     flex: 1.8,
   },
+  colCorreo: {
+    flex: 1.6,
+  },
+  colEstado: {
+    flex: 0.9,
+  },
   colAcciones: {
-    flex: 0.8,
+    flex: 1.5,
   },
   supplierCell: {
     flexDirection: 'row',
@@ -676,8 +776,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   actionsCell: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
   },
   editButton: {
     backgroundColor: PALETTE.card,
@@ -691,6 +794,46 @@ const styles = StyleSheet.create({
     color: PALETTE.text,
     fontSize: 11,
     fontWeight: FontWeight.semibold,
+  },
+  toggleButton: {
+    backgroundColor: PALETTE.card,
+    borderWidth: 1,
+    borderColor: '#86efac',
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  toggleButtonDanger: {
+    borderColor: '#fca5a5',
+  },
+  toggleButtonText: {
+    color: '#166534',
+    fontSize: 11,
+    fontWeight: FontWeight.semibold,
+  },
+  toggleButtonTextDanger: {
+    color: '#b91c1c',
+  },
+  statusPill: {
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  statusActive: {
+    backgroundColor: '#dcfce7',
+  },
+  statusInactive: {
+    backgroundColor: '#f1f5f9',
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+  },
+  statusTextActive: {
+    color: '#166534',
+  },
+  statusTextInactive: {
+    color: '#64748b',
   },
   emptyRow: {
     paddingVertical: 40,

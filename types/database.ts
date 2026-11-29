@@ -41,20 +41,30 @@ export interface Color {
 
 export interface Cliente {
   id: number;
+  codigo?: string;
   tipo_documento: string;
   numero_documento: string;
   nombres_razon_social: string;
+  nombres?: string;
+  apellidos?: string;
+  direccion?: string;
+  ruc?: string;
+  dni?: string;
+  tipo_cliente?: string;
   telefono?: string;
   correo?: string;
+  estado?: boolean;
 }
 
 export interface Proveedor {
   id: number;
   ruc: string;
   razon_social: string;
+  contacto?: string;
   telefono?: string;
   direccion?: string;
   email?: string;
+  estado: boolean;
 }
 
 // --- Personal y Seguridad ---
@@ -81,6 +91,7 @@ export interface Producto {
   id_genero: number;
   nombre: string;
   descripcion?: string;
+  fecha_vencimiento?: string;
   estado: boolean;
   // Resolved
   marca?: Marca;
@@ -110,6 +121,7 @@ export interface Inventario {
   id_variante: number;
   stock_actual: number;
   stock_minimo: number;
+  stock_maximo: number;
 }
 
 // --- Ventas ---

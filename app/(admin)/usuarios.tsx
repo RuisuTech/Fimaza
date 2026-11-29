@@ -23,6 +23,8 @@ import { useCatalogs } from '@/context/CatalogsContext';
 import { useAuth } from '@/context/AuthContext';
 import { useActivity } from '@/context/ActivityContext';
 import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
+import { buildUsername, uniqueUsername } from '@/lib/username';
+import { isStrongPassword, PASSWORD_POLICY_MESSAGE } from '@/lib/password';
 import { Empleado } from '@/types';
 
 const PALETTE = {
@@ -277,7 +279,7 @@ export default function UsuariosScreen() {
   };
 
   const handleSave = async () => {
-    if (!form.fullName.trim() || !form.dni.trim() || !form.usuario.trim()) {
+    if (!form.fullName.trim() || !form.dni.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert('error', 'Datos incompletos', 'Completa nombres, DNI y usuario.');
       return;
@@ -289,27 +291,40 @@ export default function UsuariosScreen() {
       return;
     }
 
-    if (!editingEmployee && form.password.trim().length < 8) {
+    if (!editingEmployee && !isStrongPassword(form.password)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showAlert(
-        'error',
-        'Contraseña inválida',
-        'La contraseña debe tener al menos 8 caracteres.',
-      );
+      showAlert('error', 'Contraseña inválida', PASSWORD_POLICY_MESSAGE);
       return;
     }
 
-    if (editingEmployee && form.password.trim() && form.password.trim().length < 8) {
+    if (editingEmployee && form.password.trim() && !isStrongPassword(form.password)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showAlert(
-        'error',
-        'Contraseña inválida',
-        'La nueva contraseña debe tener al menos 8 caracteres.',
-      );
+      showAlert('error', 'Contraseña inválida', PASSWORD_POLICY_MESSAGE);
       return;
     }
 
-    const usuario = form.usuario.trim().toLowerCase();
+    const { nombres, apellidos } = splitFullName(form.fullName);
+    const takenUsernames = employees
+      .filter(employee => employee.id !== editingEmployee?.id)
+      .map(employee => employee.usuario ?? employee.email?.split('@')[0] ?? '');
+
+    const typedUsername = form.usuario.trim().toLowerCase();
+    const usuario =
+      typedUsername ||
+      (editingEmployee ? '' : uniqueUsername(buildUsername(nombres, apellidos), takenUsernames));
+
+    if (!usuario) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'Datos incompletos', 'Ingresa un nombre de usuario.');
+      return;
+    }
+
+    if (usuario.length > 8 && (!editingEmployee || typedUsername !== editingEmployee.usuario)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'Usuario inválido', 'El usuario debe tener como máximo 8 caracteres.');
+      return;
+    }
+
     const email = form.email.trim().toLowerCase();
 
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -342,8 +357,6 @@ export default function UsuariosScreen() {
       showAlert('error', 'Correo duplicado', 'Ese correo ya está registrado.');
       return;
     }
-
-    const { nombres, apellidos } = splitFullName(form.fullName);
 
     if (editingEmployee) {
       const updates: Partial<Empleado> = {
@@ -534,8 +547,8 @@ export default function UsuariosScreen() {
 
                 <View style={[styles.formBody, isMobile && styles.formBodyMobile]}>
                   <Text style={styles.helpText}>
-                    El acceso se gestiona con Supabase Auth. Aquí administras perfiles, roles y estado.
-                    Para crear credenciales nuevas, usa el dashboard de Supabase.
+                    El acceso se gestiona con Supabase Auth. Crea la cuenta con usuario y
+                    contraseña; el perfil, el rol y el estado se guardan aquí.
                   </Text>
 
                   <View>
@@ -579,6 +592,9 @@ export default function UsuariosScreen() {
                       underlineColorAndroid="transparent"
                       selectionColor={PALETTE.active}
                     />
+                    <Text style={styles.helpText}>
+                      Se sugiere inicial del nombre + inicial del apellido paterno (máx. 8).
+                    </Text>
                   </View>
 
                   <View>
@@ -613,7 +629,7 @@ export default function UsuariosScreen() {
                           style={[styles.input, styles.passwordInput]}
                           value={form.password}
                           onChangeText={value => setForm(prev => ({ ...prev, password: value }))}
-                          placeholder="Mínimo 8 caracteres"
+                          placeholder="Mín. 8, 1 mayúscula, 1 número y 1 especial"
                           placeholderTextColor={PALETTE.textMuted}
                           secureTextEntry={!showPassword}
                           autoCapitalize="none"

@@ -26,11 +26,35 @@ const CARD_SHADOW = Platform.OS === 'web'
   ? { boxShadow: '0 2px 8px rgba(15, 43, 78, 0.06)' }
   : Shadows.sm;
 
+const ROLE_VIEWS: Record<
+  string,
+  { label: string; title: string; text: string; modules: string[] }
+> = {
+  vendedor: {
+    label: 'Vendedor',
+    title: 'Módulos de ventas',
+    text: 'Como vendedor tendrás acceso a registrar ventas y consultar clientes y productos.',
+    modules: ['Carrito de ventas', 'Clientes', 'Productos'],
+  },
+  almacenero: {
+    label: 'Almacenero',
+    title: 'Módulos de almacén',
+    text: 'Como almacenero tendrás acceso a inventario, guías de entrada y guías de salida.',
+    modules: ['Inventario', 'Guía de entrada', 'Guía de salida'],
+  },
+};
+
 export default function CollaboratorHome() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 700;
   const firstName = user?.name?.split(' ')[0] || 'colaborador';
+  const roleView = ROLE_VIEWS[user?.role ?? ''] ?? {
+    label: 'Colaborador',
+    title: 'Módulos en preparación',
+    text: 'Cuando estén listos verás aquí las opciones disponibles para tu rol.',
+    modules: [],
+  };
 
   return (
     <View style={styles.page}>
@@ -49,24 +73,31 @@ export default function CollaboratorHome() {
             Hola, {firstName}
           </Text>
           <Text style={styles.subtitle}>
-            Tu cuenta está activa. Los módulos para tu rol se están preparando.
+            Tu cuenta está activa. Estas son las opciones habilitadas para tu rol.
           </Text>
 
           <View style={styles.card}>
             <View style={styles.iconWrap}>
               <Ionicons name="construct-outline" size={28} color={PALETTE.active} />
             </View>
-            <Text style={styles.cardTitle}>Módulos en preparación</Text>
-            <Text style={styles.cardText}>
-              Cuando estén listos verás aquí las opciones disponibles para tu rol.
-              Mientras tanto, puedes cerrar sesión desde la barra superior.
-            </Text>
+            <Text style={styles.cardTitle}>{roleView.title}</Text>
+            <Text style={styles.cardText}>{roleView.text}</Text>
+
+            {roleView.modules.length > 0 ? (
+              <View style={styles.moduleList}>
+                {roleView.modules.map(moduleName => (
+                  <View key={moduleName} style={styles.moduleItem}>
+                    <Ionicons name="ellipse-outline" size={12} color={PALETTE.active} />
+                    <Text style={styles.moduleText}>{moduleName}</Text>
+                    <Text style={styles.moduleStatus}>Próximamente</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
 
             <View style={styles.roleBadge}>
               <Ionicons name="person-outline" size={14} color={PALETTE.active} />
-              <Text style={styles.roleText}>
-                {user?.role === 'admin' ? 'Administrador' : 'Colaborador'}
-              </Text>
+              <Text style={styles.roleText}>{roleView.label}</Text>
             </View>
           </View>
         </View>
@@ -142,6 +173,26 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     marginTop: Spacing.sm,
     maxWidth: 520,
+  },
+  moduleList: {
+    marginTop: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  moduleItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 8,
+  },
+  moduleText: {
+    flex: 1,
+    color: PALETTE.heading,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.medium,
+  },
+  moduleStatus: {
+    color: PALETTE.textMuted,
+    fontSize: FontSize.xs,
   },
   roleBadge: {
     alignSelf: 'flex-start',

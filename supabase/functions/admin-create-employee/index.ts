@@ -62,8 +62,22 @@ Deno.serve(async req => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: 'Correo inválido' }, 400);
     }
-    if (password.length < 8) {
-      return json({ error: 'La contraseña debe tener al menos 8 caracteres' }, 400);
+    if (
+      password.length < 8 ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    ) {
+      return json(
+        {
+          error:
+            'La contraseña debe tener al menos 8 caracteres, una letra mayúscula, un número y un carácter especial',
+        },
+        400,
+      );
+    }
+    if (usuario.length > 8) {
+      return json({ error: 'El usuario debe tener como máximo 8 caracteres' }, 400);
     }
     if (![1, 2, 3].includes(idCargo)) {
       return json({ error: 'Cargo inválido' }, 400);

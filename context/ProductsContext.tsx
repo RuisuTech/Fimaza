@@ -16,9 +16,11 @@ interface ProductsContextType {
     variant: Omit<ProductoVariante, 'id'>,
     stockInicial?: number,
     stockMinimo?: number,
+    stockMaximo?: number,
   ) => Promise<ProductoVariante>;
   updateVariant: (id: number, updates: Partial<ProductoVariante>) => Promise<void>;
   deleteVariant: (id: number) => Promise<void>;
+  deleteProduct: (id: number) => Promise<void>;
   getVariantsByProduct: (productId: number) => ProductoVariante[];
   getInventoryByVariant: (variantId: number) => Inventario | undefined;
   decreaseStock: (variantId: number, qty: number) => Promise<boolean>;
@@ -27,6 +29,7 @@ interface ProductsContextType {
     variantId: number,
     stockActual: number,
     stockMinimo: number,
+    stockMaximo?: number,
   ) => Promise<void>;
   getProductWithVariants: (productId: number) => Producto | undefined;
 }
@@ -41,6 +44,7 @@ function mapProduct(row: any): Producto {
     id_genero: Number(row.id_genero),
     nombre: row.nombre,
     descripcion: row.descripcion ?? undefined,
+    fecha_vencimiento: row.fecha_vencimiento ?? undefined,
     estado: Boolean(row.estado),
   };
 }
@@ -63,6 +67,7 @@ function mapInventory(row: any): Inventario {
     id_variante: Number(row.id_variante),
     stock_actual: Number(row.stock_actual),
     stock_minimo: Number(row.stock_minimo),
+    stock_maximo: Number(row.stock_maximo ?? 0),
   };
 }
 
@@ -115,6 +120,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.from('productos').insert({
       ...newProduct,
       descripcion: newProduct.descripcion ?? null,
+      fecha_vencimiento: newProduct.fecha_vencimiento ?? null,
     });
     if (error) throw error;
     setProducts(previous => [...previous, newProduct]);
@@ -148,6 +154,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     variant: Omit<ProductoVariante, 'id'>,
     stockInicial: number = 0,
     stockMinimo: number = 5,
+    stockMaximo: number = 0,
   ): Promise<ProductoVariante> => {
     const newVariant: ProductoVariante = { ...variant, id: nextId() };
     const { error: variantError } = await supabase.from('producto_variantes').insert({
@@ -162,6 +169,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       id_variante: newVariant.id,
       stock_actual: stockInicial,
       stock_minimo: stockMinimo,
+      stock_maximo: stockMaximo,
     };
 
     const { error: inventoryError } = await supabase.from('inventario').insert(newInventory);
@@ -196,6 +204,25 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setVariants(previous => previous.filter(variant => variant.id !== id));
     setInventory(previous => previous.filter(item => item.id_variante !== id));
+  };
+
+  const deleteProduct = async (id: number) => {
+    const variantIds = variants
+      .filter(variant => variant.id_producto === id)
+      .map(variant => variant.id);
+
+    const { error } = await supabase.from('productos').delete().eq('id', id);
+    if (error) {
+      throw new Error(
+        'No se puede eliminar: el producto tiene ventas, compras o movimientos asociados. Desactívalo en su lugar.',
+      );
+    }
+
+    setProducts(previous => previous.filter(product => product.id !== id));
+    setVariants(previous => previous.filter(variant => variant.id_producto !== id));
+    setInventory(previous =>
+      previous.filter(item => !variantIds.includes(item.id_variante)),
+    );
   };
 
   const getVariantsByProduct = (productId: number) =>
@@ -245,35 +272,53 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     variantId: number,
     stockActual: number,
     stockMinimo: number,
+    stockMaximo: number = 0,
   ) => {
+    const { data, error } = await supabase.rpc('adjust_inventory', {
+      p_variant_id: variantId,
+      p_stock_actual: stockActual,
+      p_stock_minimo: stockMinimo,
+      p_stock_maximo: stockMaximo,
+    });
+
+    if (error) throw error;
+
+    const result = (data ?? {}) as {
+      stock_actual?: number;
+      stock_minimo?: number;
+      stock_maximo?: number;
+    };
+    const nextStockActual = Number(result.stock_actual ?? stockActual);
+    const nextStockMinimo = Number(result.stock_minimo ?? stockMinimo);
+    const nextStockMaximo = Number(result.stock_maximo ?? stockMaximo);
     const existing = inventory.find(item => item.id_variante === variantId);
 
     if (existing) {
-      const { error } = await supabase
-        .from('inventario')
-        .update({ stock_actual: stockActual, stock_minimo: stockMinimo })
-        .eq('id', existing.id);
-
-      if (error) throw error;
       setInventory(previous =>
         previous.map(item =>
           item.id === existing.id
-            ? { ...item, stock_actual: stockActual, stock_minimo: stockMinimo }
+            ? {
+                ...item,
+                stock_actual: nextStockActual,
+                stock_minimo: nextStockMinimo,
+                stock_maximo: nextStockMaximo,
+              }
             : item,
         ),
       );
       return;
     }
 
-    const newInventory: Inventario = {
-      id: nextId(),
-      id_variante: variantId,
-      stock_actual: stockActual,
-      stock_minimo: stockMinimo,
-    };
-    const { error } = await supabase.from('inventario').insert(newInventory);
-    if (error) throw error;
-    setInventory(previous => [...previous, newInventory]);
+    setInventory(previous => [
+      ...previous,
+      {
+        id: nextId(),
+        id_variante: variantId,
+        stock_actual: nextStockActual,
+        stock_minimo: nextStockMinimo,
+        stock_maximo: nextStockMaximo,
+      },
+    ]);
   };
 
   const getProductWithVariants = (productId: number) => {
@@ -295,6 +340,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
         addVariant,
         updateVariant,
         deleteVariant,
+        deleteProduct,
         getVariantsByProduct,
         getInventoryByVariant,
         decreaseStock,

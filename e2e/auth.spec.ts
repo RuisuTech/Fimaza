@@ -4,6 +4,8 @@ const adminEmail = process.env.E2E_ADMIN_EMAIL;
 const adminPassword = process.env.E2E_ADMIN_PASSWORD;
 const collaboratorEmail = process.env.E2E_COLLAB_EMAIL;
 const collaboratorPassword = process.env.E2E_COLLAB_PASSWORD;
+const inactiveEmail = process.env.E2E_INACTIVE_EMAIL;
+const inactivePassword = process.env.E2E_INACTIVE_PASSWORD;
 
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -11,6 +13,35 @@ async function login(page: Page, email: string, password: string) {
   await page.getByPlaceholder('••••••••').fill(password);
   await page.getByText('Ingresar', { exact: true }).click();
 }
+
+test('invalid credentials show a clear message', async ({ page }) => {
+  await login(page, `usuario-invalido-${Date.now()}`, 'Clave#Incorrecta1');
+  await expect(page.getByText(/incorrectos/i).first()).toBeVisible();
+});
+
+test('login is blocked after three failed attempts', async ({ page }) => {
+  test.setTimeout(120_000);
+  const identifier = `bloqueo-e2e-${Date.now()}`;
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await login(page, identifier, 'Clave#Incorrecta1');
+    if (attempt < 3) {
+      await expect(page.getByText(/incorrectos/i).first()).toBeVisible();
+    }
+  }
+
+  await expect(page.getByText(/bloqueado temporalmente/i).first()).toBeVisible();
+});
+
+test('inactive user cannot start a session', async ({ page }) => {
+  test.skip(
+    !inactiveEmail || !inactivePassword,
+    'Inactive E2E credentials are not configured',
+  );
+
+  await login(page, inactiveEmail!, inactivePassword!);
+  await expect(page.getByText(/inactivo/i).first()).toBeVisible();
+});
 
 test('login page and recovery link are available', async ({ page }) => {
   await page.goto('/login');
@@ -69,14 +100,23 @@ test('admin can export the sales report as CSV', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^reporte-ventas-.*\.csv$/);
 });
 
-test('collaborator sees the preparation screen and cannot access users', async ({ page }) => {
+test('collaborator sees the role screen and cannot access users', async ({ page }) => {
   test.skip(
     !collaboratorEmail || !collaboratorPassword,
     'Collaborator E2E credentials are not configured',
   );
 
   await login(page, collaboratorEmail!, collaboratorPassword!);
-  await expect(page.getByText('Módulos en preparación', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Módulos de (ventas|almacén)/, { exact: false })).toBeVisible();
   await page.goto('/usuarios');
-  await expect(page.getByText('Módulos en preparación', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Módulos de (ventas|almacén)/, { exact: false })).toBeVisible();
+});
+
+test('admin can log out', async ({ page }) => {
+  test.skip(!adminEmail || !adminPassword, 'Admin E2E credentials are not configured');
+
+  await login(page, adminEmail!, adminPassword!);
+  await expect(page.getByText('Panel principal', { exact: true })).toBeVisible();
+  await page.getByText('Cerrar sesión', { exact: true }).click();
+  await expect(page.getByText('Iniciar sesión', { exact: true })).toBeVisible();
 });

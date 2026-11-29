@@ -105,8 +105,9 @@ Migraciones en `supabase/migrations/`:
 - `business_states_audit`: estados automáticos y auditoría.
 - `revoke_extra_function_access`: permisos mínimos para funciones.
 - `employee_table_grants`: privilegios RLS para el perfil de empleados y eliminación de `password_hash`.
+- `sprint1_gaps`: campos de proveedores/clientes/productos, `stock_maximo`, bloqueo de login y ajuste de inventario con movimiento.
 
-El esquema SQL Server original queda como referencia en `database/`.
+El esquema SQL Server original queda como referencia en `database/`. El modelo físico equivalente en MySQL 8 para la entrega académica está en `database/mysql_schema.sql` (el runtime usa PostgreSQL/Supabase).
 
 ### Modelo de datos
 
@@ -128,8 +129,8 @@ El modelo está normalizado alrededor de catálogos, personas, productos, invent
 | Tabla | Propósito | Relaciones |
 | --- | --- | --- |
 | `empleados` | Perfil público del usuario | `id_cargo → cargos`; `auth_user_id → auth.users` |
-| `clientes` | Compradores | `id` referenciado por `ventas` |
-| `proveedores` | Proveedores de mercadería | Referenciado por compras y guías de entrada |
+| `clientes` | Compradores | `codigo`, `nombres`, `apellidos`, `direccion`, `ruc`, `dni`, `tipo_cliente`, `estado`; referenciado por `ventas` |
+| `proveedores` | Proveedores de mercadería | `contacto`, `estado`; referenciado por compras y guías de entrada |
 | `auth.users` | Usuarios de Supabase Auth | Gestionado por Supabase; se vincula con `empleados.auth_user_id` |
 
 `empleados` guarda `usuario`, `email`, `documento_identidad` y `estado`. La contraseña vive únicamente en Supabase Auth.
@@ -138,9 +139,9 @@ El modelo está normalizado alrededor de catálogos, personas, productos, invent
 
 | Tabla | Propósito | Relaciones |
 | --- | --- | --- |
-| `productos` | Modelo de producto | `id_marca`, `id_categoria`, `id_genero` |
+| `productos` | Modelo de producto | `id_marca`, `id_categoria`, `id_genero`, `fecha_vencimiento` |
 | `producto_variantes` | Talla/color/código/precios | `id_producto`, `id_talla`, `id_color` |
-| `inventario` | Stock actual y mínimo | `id_variante` único |
+| `inventario` | Stock actual, mínimo y máximo | `id_variante` único |
 | `movimientos_inventario` | Entradas, salidas y ajustes | `id_variante`, `id_empleado` |
 
 Reglas:
@@ -278,8 +279,12 @@ Las tablas de ventas, compras, almacén y auditoría son solo para administrador
 
 - Login por usuario, email o DNI.
 - Supabase Auth con email/contraseña.
+- Política de contraseña: mínimo 8 caracteres, una mayúscula, un número y un carácter especial.
+- Usuario sugerido: inicial del primer nombre + inicial del apellido paterno (máx. 8 caracteres).
+- Bloqueo temporal de 15 minutos tras 3 intentos fallidos (`login_attempts`).
 - Sesión persistida en AsyncStorage.
 - Perfil vinculado por `empleados.auth_user_id`.
+- Redirección por rol: Administrador, Vendedor y Almacenero.
 - Recuperación de contraseña con enlace por correo.
 
 ### Edge Functions

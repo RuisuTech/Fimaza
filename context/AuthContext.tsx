@@ -23,14 +23,24 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const roleForCargo = (idCargo: number): User['role'] => {
+  if (idCargo === 1) return 'admin';
+  if (idCargo === 3) return 'almacenero';
+  return 'vendedor';
+};
+
 const buildSessionUser = (employee: Empleado): User => ({
   id: String(employee.id),
   email: employee.email ?? `${employee.usuario ?? employee.documento_identidad}@fimaza.local`,
   password: '',
   name: `${employee.nombres} ${employee.apellidos}`.trim(),
-  role: employee.id_cargo === 1 ? 'admin' : 'colaborador',
+  role: roleForCargo(employee.id_cargo),
+  cargoId: employee.id_cargo,
   employeeId: employee.id,
 });
+
+const LOCKED_MESSAGE =
+  'Demasiados intentos fallidos. Tu acceso está bloqueado temporalmente. Intenta de nuevo en unos minutos.';
 
 async function getMyProfile(): Promise<Empleado | null> {
   const { data, error } = await supabase.rpc('get_my_profile');
@@ -62,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       const profile = await getMyProfile();
-      if (!profile) {
+      if (!profile || !profile.estado) {
         await supabase.auth.signOut();
         setUser(null);
         return;
@@ -95,11 +105,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     identifier: string,
     password: string,
   ): Promise<{ success: boolean; error?: string; user?: User }> => {
-    const { data: email, error: resolveError } = await supabase.rpc('resolve_login_email', {
-      p_identifier: identifier.trim(),
+    const normalized = identifier.trim();
+
+    let email: string | null = null;
+    let lockedUntil: string | null = null;
+    let isActive = true;
+
+    const { data: preCheck, error: preError } = await supabase.rpc('pre_login_check', {
+      p_identifier: normalized,
     });
 
-    if (resolveError || !email) {
+    if (!preError && preCheck) {
+      const result = preCheck as {
+        email?: string | null;
+        estado?: boolean | null;
+        locked_until?: string | null;
+      };
+      email = result.email ?? null;
+      isActive = result.estado ?? true;
+      lockedUntil = result.locked_until ?? null;
+    } else {
+      const { data: resolved } = await supabase.rpc('resolve_login_email', {
+        p_identifier: normalized,
+      });
+      email = (resolved as string | null) ?? null;
+    }
+
+    if (lockedUntil && new Date(lockedUntil).getTime() > Date.now()) {
+      return { success: false, error: LOCKED_MESSAGE };
+    }
+
+    if (email && !isActive) {
+      return {
+        success: false,
+        error: 'Este usuario está inactivo. Contacta al Administrador.',
+      };
+    }
+
+    if (!email) {
+      await supabase.rpc('register_failed_login', { p_identifier: normalized });
       return { success: false, error: 'Usuario o contraseña incorrectos.' };
     }
 
@@ -109,8 +153,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     if (signInError) {
+      const { data: attempt } = await supabase.rpc('register_failed_login', {
+        p_identifier: normalized,
+      });
+      const attemptLockedUntil = (attempt as { locked_until?: string | null } | null)
+        ?.locked_until;
+      if (attemptLockedUntil && new Date(attemptLockedUntil).getTime() > Date.now()) {
+        return { success: false, error: LOCKED_MESSAGE };
+      }
       return { success: false, error: 'Usuario o contraseña incorrectos.' };
     }
+
+    await supabase.rpc('reset_login_attempts', { p_identifier: normalized });
 
     const profile = await getMyProfile();
     if (!profile) {

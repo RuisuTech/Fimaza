@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
@@ -58,11 +59,14 @@ type FormData = {
   codigo: string;
   modelo: string;
   marca: string;
+  categoria: string;
   talla: string;
   color: string;
   precio_venta: string;
+  fecha_vencimiento: string;
   stock_inicial: string;
   stock_minimo: string;
+  stock_maximo: string;
   estado: boolean;
 };
 
@@ -70,11 +74,14 @@ const EMPTY_FORM: FormData = {
   codigo: '',
   modelo: '',
   marca: '',
+  categoria: '',
   talla: '',
   color: '',
   precio_venta: '',
+  fecha_vencimiento: '',
   stock_inicial: '0',
   stock_minimo: '5',
+  stock_maximo: '0',
   estado: true,
 };
 
@@ -88,6 +95,7 @@ type ProductRow = {
   product: Producto;
   inventory?: Inventario;
   brandName: string;
+  categoryName: string;
   sizeName: string;
   colorName: string;
 };
@@ -186,6 +194,7 @@ export default function ProductosScreen() {
     updateProduct,
     addVariant,
     updateVariant,
+    deleteProduct,
     setVariantInventory,
   } = useProducts();
   const {
@@ -200,9 +209,15 @@ export default function ProductosScreen() {
   } = useCatalogs();
   const { user } = useAuth();
   const { log } = useActivity();
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
+
+  const categoryOptions: SelectOption<string>[] = categorias.map(category => ({
+    label: category.nombre_categoria,
+    value: String(category.id),
+  }));
 
   const [form, setForm] = useState<FormData>(EMPTY_FORM);
   const [editing, setEditing] = useState<EditingSnapshot | null>(null);
@@ -225,12 +240,15 @@ export default function ProductosScreen() {
         inventory: inventory.find(item => item.id_variante === variant.id),
         brandName:
           marcas.find(brand => brand.id === product.id_marca)?.nombre_marca ?? '',
+        categoryName:
+          categorias.find(category => category.id === product.id_categoria)?.nombre_categoria ??
+          '',
         sizeName: tallas.find(size => size.id === variant.id_talla)?.numero_talla ?? '',
         colorName: colores.find(color => color.id === variant.id_color)?.nombre_color ?? '',
       });
     }
     return result;
-  }, [variants, products, inventory, marcas, tallas, colores]);
+  }, [variants, products, inventory, marcas, categorias, tallas, colores]);
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -282,11 +300,14 @@ export default function ProductosScreen() {
       codigo: row.variant.codigo_barras ?? '',
       modelo: row.product.nombre,
       marca: row.brandName,
+      categoria: String(row.product.id_categoria),
       talla: row.sizeName,
       color: row.colorName,
       precio_venta: row.variant.precio_venta.toFixed(2),
+      fecha_vencimiento: row.product.fecha_vencimiento ?? '',
       stock_inicial: String(row.inventory?.stock_actual ?? 0),
       stock_minimo: String(row.inventory?.stock_minimo ?? 5),
+      stock_maximo: String(row.inventory?.stock_maximo ?? 0),
       estado: row.product.estado,
     });
   };
@@ -295,16 +316,41 @@ export default function ProductosScreen() {
     const code = form.codigo.trim();
     const model = form.modelo.trim();
     const brand = form.marca.trim();
+    const categoria = form.categoria.trim();
     const size = form.talla.trim();
     const color = form.color.trim();
+    const fechaVencimiento = form.fecha_vencimiento.trim();
 
-    if (!code || !model || !brand || !size || !color) {
+    if (!code || !model || !brand || !categoria || !size || !color || !fechaVencimiento) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert(
         'error',
         'Datos incompletos',
-        'Completa código, modelo, marca, talla y color.',
+        'Completa código, modelo, marca, categoría, talla, color y fecha de vencimiento.',
       );
+      return;
+    }
+
+    const categoryId = Number(categoria);
+    if (!categorias.some(category => category.id === categoryId)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'Categoría inválida', 'Selecciona una categoría válida.');
+      return;
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaVencimiento)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert(
+        'error',
+        'Fecha inválida',
+        'Ingresa la fecha de vencimiento con el formato AAAA-MM-DD.',
+      );
+      return;
+    }
+
+    if (Number.isNaN(new Date(`${fechaVencimiento}T00:00:00`).getTime())) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'Fecha inválida', 'La fecha de vencimiento no es válida.');
       return;
     }
 
@@ -323,6 +369,7 @@ export default function ProductosScreen() {
 
     const stockActual = Number(form.stock_inicial.trim() || '0');
     const stockMinimo = Number(form.stock_minimo.trim() || '0');
+    const stockMaximo = Number(form.stock_maximo.trim() || '0');
 
     if (!Number.isInteger(stockActual) || stockActual < 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -333,6 +380,32 @@ export default function ProductosScreen() {
     if (!Number.isInteger(stockMinimo) || stockMinimo < 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert('error', 'Stock inválido', 'El stock mínimo debe ser un número entero.');
+      return;
+    }
+
+    if (!Number.isInteger(stockMaximo) || stockMaximo < 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'Stock inválido', 'El stock máximo debe ser un número entero.');
+      return;
+    }
+
+    if (stockMaximo > 0 && stockMaximo < stockMinimo) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert(
+        'error',
+        'Stock inválido',
+        'El stock máximo no puede ser menor que el stock mínimo.',
+      );
+      return;
+    }
+
+    if (stockMaximo > 0 && stockActual > stockMaximo) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert(
+        'error',
+        'Stock inválido',
+        'El stock inicial no puede superar el stock máximo.',
+      );
       return;
     }
 
@@ -390,6 +463,8 @@ export default function ProductosScreen() {
         await updateProduct(editing.productId, {
           nombre: model,
           id_marca: brandEntity.id,
+          id_categoria: categoryId,
+          fecha_vencimiento: fechaVencimiento,
           estado: form.estado,
         });
         await updateVariant(editing.variantId, {
@@ -398,7 +473,7 @@ export default function ProductosScreen() {
           codigo_barras: code,
           precio_venta: price,
         });
-        await setVariantInventory(editing.variantId, stockActual, stockMinimo);
+        await setVariantInventory(editing.variantId, stockActual, stockMinimo, stockMaximo);
 
         if (user?.employeeId) {
           log(user.employeeId, 'PRODUCT_UPDATED', `Producto "${model}" actualizado`);
@@ -431,9 +506,11 @@ export default function ProductosScreen() {
             return;
           }
 
-          if (existingProduct.estado !== form.estado) {
-            await updateProduct(existingProduct.id, { estado: form.estado });
-          }
+          await updateProduct(existingProduct.id, {
+            id_categoria: categoryId,
+            fecha_vencimiento: fechaVencimiento,
+            estado: form.estado,
+          });
 
           await addVariant(
             {
@@ -446,15 +523,16 @@ export default function ProductosScreen() {
             },
             stockActual,
             stockMinimo,
+            stockMaximo,
           );
         } else {
-          const fallbackCategoria = categorias[0]?.id ?? 1;
           const fallbackGenero = (generos.find(genero => genero.estado) ?? generos[0])?.id ?? 1;
           const newProduct = await addProduct({
             id_marca: brandEntity.id,
-            id_categoria: fallbackCategoria,
+            id_categoria: categoryId,
             id_genero: fallbackGenero,
             nombre: model,
+            fecha_vencimiento: fechaVencimiento,
             estado: form.estado,
           });
 
@@ -469,6 +547,7 @@ export default function ProductosScreen() {
             },
             stockActual,
             stockMinimo,
+            stockMaximo,
           );
         }
 
@@ -490,6 +569,26 @@ export default function ProductosScreen() {
     }
 
     handleClear();
+  };
+
+  const handleDelete = async (row: ProductRow) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await deleteProduct(row.product.id);
+      if (editing?.productId === row.product.id) handleClear();
+      if (user?.employeeId) {
+        log(user.employeeId, 'PRODUCT_UPDATED', `Producto "${row.product.nombre}" eliminado`);
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showAlert('success', 'Producto eliminado', 'El producto se eliminó correctamente.');
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert(
+        'error',
+        'No se pudo eliminar',
+        error instanceof Error ? error.message : 'Error al eliminar el producto.',
+      );
+    }
   };
 
   return (
@@ -564,6 +663,15 @@ export default function ProductosScreen() {
                     </View>
                   </View>
 
+                  <View>
+                    <SelectField
+                      label="Categoría"
+                      value={form.categoria}
+                      options={categoryOptions}
+                      onChange={value => setForm(prev => ({ ...prev, categoria: value }))}
+                    />
+                  </View>
+
                   <View style={styles.rowTwo}>
                     <View style={styles.sizeHalf}>
                       <Text style={styles.label}>Talla</Text>
@@ -608,6 +716,24 @@ export default function ProductosScreen() {
                   </View>
 
                   <View>
+                    <Text style={styles.label}>Fecha de vencimiento</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={form.fecha_vencimiento}
+                      onChangeText={value =>
+                        setForm(prev => ({ ...prev, fecha_vencimiento: value }))
+                      }
+                      placeholder="AAAA-MM-DD"
+                      placeholderTextColor={PALETTE.placeholder}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      maxLength={10}
+                      underlineColorAndroid="transparent"
+                      selectionColor={PALETTE.active}
+                    />
+                  </View>
+
+                  <View>
                     <View style={styles.rowTwo}>
                       <View style={styles.rowHalf}>
                         <Text style={styles.label}>Stock inicial</Text>
@@ -633,6 +759,23 @@ export default function ProductosScreen() {
                             setForm(prev => ({ ...prev, stock_minimo: value }))
                           }
                           placeholder="5"
+                          placeholderTextColor={PALETTE.placeholder}
+                          keyboardType="number-pad"
+                          underlineColorAndroid="transparent"
+                          selectionColor={PALETTE.active}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.rowTwo}>
+                      <View style={styles.rowHalf}>
+                        <Text style={styles.label}>Stock máximo</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={form.stock_maximo}
+                          onChangeText={value =>
+                            setForm(prev => ({ ...prev, stock_maximo: value }))
+                          }
+                          placeholder="0"
                           placeholderTextColor={PALETTE.placeholder}
                           keyboardType="number-pad"
                           underlineColorAndroid="transparent"
@@ -667,7 +810,14 @@ export default function ProductosScreen() {
                       onPress={handleClear}
                       activeOpacity={0.8}
                     >
-                      <Text style={styles.clearButtonText}>LIMPIAR</Text>
+                      <Text style={styles.clearButtonText}>NUEVO</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.clearButton}
+                      onPress={() => router.back()}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.clearButtonText}>VOLVER</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -683,17 +833,28 @@ export default function ProductosScreen() {
                 <View style={[styles.tableBody, isMobile && styles.tableBodyMobile]}>
                   <View style={styles.searchField}>
                     <Text style={styles.label}>Buscar</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={search}
-                      onChangeText={setSearch}
-                      placeholder="Código, modelo o marca"
-                      placeholderTextColor={PALETTE.placeholder}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      underlineColorAndroid="transparent"
-                      selectionColor={PALETTE.active}
-                    />
+                    <View style={styles.searchRow}>
+                      <TextInput
+                        style={[styles.input, styles.searchInput]}
+                        value={search}
+                        onChangeText={setSearch}
+                        placeholder="Código, modelo o marca"
+                        placeholderTextColor={PALETTE.placeholder}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        underlineColorAndroid="transparent"
+                        selectionColor={PALETTE.active}
+                      />
+                      <TouchableOpacity
+                        style={styles.listButton}
+                        onPress={() => setSearch('')}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Listar todos los productos"
+                      >
+                        <Text style={styles.listButtonText}>Listar</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
 
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -702,9 +863,11 @@ export default function ProductosScreen() {
                         <Text style={[styles.th, styles.colCodigo]}>Código</Text>
                         <Text style={[styles.th, styles.colModelo]}>Modelo</Text>
                         <Text style={[styles.th, styles.colMarca]}>Marca</Text>
+                        <Text style={[styles.th, styles.colCategoria]}>Categoría</Text>
                         <Text style={[styles.th, styles.colTalla, styles.thCenter]}>
                           Talla
                         </Text>
+                        <Text style={[styles.th, styles.colVencimiento]}>Vence</Text>
                         <Text style={[styles.th, styles.colPrecio]}>Precio</Text>
                         <Text style={[styles.th, styles.colStock]}>Stock</Text>
                         <Text style={[styles.th, styles.colEstado, styles.thCenter]}>
@@ -723,6 +886,7 @@ export default function ProductosScreen() {
                         filteredRows.map(row => {
                           const stock = row.inventory?.stock_actual ?? 0;
                           const minimum = row.inventory?.stock_minimo ?? 5;
+                          const maximum = row.inventory?.stock_maximo ?? 0;
                           const isLow = stock <= minimum;
 
                           return (
@@ -742,6 +906,12 @@ export default function ProductosScreen() {
                               >
                                 {row.brandName || '—'}
                               </Text>
+                              <Text
+                                style={[styles.td, styles.colCategoria, styles.cellText]}
+                                numberOfLines={1}
+                              >
+                                {row.categoryName || '—'}
+                              </Text>
 
                               <View style={[styles.td, styles.colTalla, styles.tdCenter]}>
                                 <View style={styles.sizeBadge}>
@@ -750,6 +920,13 @@ export default function ProductosScreen() {
                                   </Text>
                                 </View>
                               </View>
+
+                              <Text
+                                style={[styles.td, styles.colVencimiento, styles.cellText]}
+                                numberOfLines={1}
+                              >
+                                {row.product.fecha_vencimiento || '—'}
+                              </Text>
 
                               <Text style={[styles.td, styles.colPrecio, styles.cellText]}>
                                 {`S/ ${row.variant.precio_venta.toFixed(2)}`}
@@ -771,6 +948,9 @@ export default function ProductosScreen() {
                                     {`${stock} · ${isLow ? 'REPONER' : 'DISPONIBLE'}`}
                                   </Text>
                                 </View>
+                                <Text style={styles.stockMeta}>
+                                  {`mín ${minimum} · máx ${maximum}`}
+                                </Text>
                               </View>
 
                               <View style={[styles.td, styles.colEstado, styles.tdCenter]}>
@@ -802,6 +982,13 @@ export default function ProductosScreen() {
                                   activeOpacity={0.8}
                                 >
                                   <Text style={styles.editButtonText}>Editar</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={[styles.editButton, styles.deleteButton]}
+                                  onPress={() => handleDelete(row)}
+                                  activeOpacity={0.8}
+                                >
+                                  <Text style={styles.deleteButtonText}>Eliminar</Text>
                                 </TouchableOpacity>
                               </View>
                             </View>
@@ -1011,6 +1198,7 @@ const styles = StyleSheet.create({
   },
   formActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 4,
     paddingTop: 16,
@@ -1055,9 +1243,32 @@ const styles = StyleSheet.create({
   searchField: {
     marginBottom: 14,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+  },
+  listButton: {
+    height: 46,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: PALETTE.inputBorder,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: PALETTE.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listButtonText: {
+    color: PALETTE.active,
+    fontSize: 12,
+    fontWeight: FontWeight.bold,
+  },
   table: {
     width: '100%',
-    minWidth: 740,
+    minWidth: 1020,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     borderRadius: BorderRadius.sm,
@@ -1116,8 +1327,14 @@ const styles = StyleSheet.create({
   colMarca: {
     flex: 1.2,
   },
+  colCategoria: {
+    flex: 1.3,
+  },
   colTalla: {
     flex: 0.6,
+  },
+  colVencimiento: {
+    flex: 1.1,
   },
   colPrecio: {
     flex: 0.9,
@@ -1129,7 +1346,7 @@ const styles = StyleSheet.create({
     flex: 0.9,
   },
   colAcciones: {
-    flex: 1,
+    flex: 1.4,
   },
   sizeBadge: {
     minWidth: 30,
@@ -1170,6 +1387,11 @@ const styles = StyleSheet.create({
   stockTextOk: {
     color: PALETTE.stockOkText,
   },
+  stockMeta: {
+    color: PALETTE.textMuted,
+    fontSize: 10,
+    marginTop: 4,
+  },
   statusPill: {
     borderRadius: BorderRadius.full,
     paddingHorizontal: 10,
@@ -1203,6 +1425,15 @@ const styles = StyleSheet.create({
   },
   editButtonText: {
     color: PALETTE.text,
+    fontSize: 11,
+    fontWeight: FontWeight.semibold,
+  },
+  deleteButton: {
+    marginTop: 6,
+    borderColor: '#fca5a5',
+  },
+  deleteButtonText: {
+    color: '#b91c1c',
     fontSize: 11,
     fontWeight: FontWeight.semibold,
   },
