@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import AdminPage from '@/components/admin/AdminPage';
 import AdminCard from '@/components/admin/AdminCard';
@@ -32,7 +32,7 @@ export default function FacturasCompraScreen() {
   const { orders, invoices, isLoading, createInvoice, updateInvoiceStatus } = usePurchases();
   const { suppliers } = useSuppliers();
   const [serie, setSerie] = useState('F001');
-  const [number, setNumber] = useState('000046');
+  const [number, setNumber] = useState('');
   const [orderId, setOrderId] = useState('');
   const [emission, setEmission] = useState(new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState(() => {
@@ -42,6 +42,19 @@ export default function FacturasCompraScreen() {
   });
   const [amount, setAmount] = useState('0.00');
   const [paymentStatus, setPaymentStatus] = useState('Pendiente');
+
+  const nextNumber = useMemo(() => {
+    const numbers = invoices
+      .filter(invoice => invoice.serie === serie)
+      .map(invoice => Number(invoice.numero))
+      .filter(Number.isFinite);
+    const next = numbers.length > 0 ? Math.max(...numbers) + 1 : 1;
+    return String(next).padStart(6, '0');
+  }, [invoices, serie]);
+
+  useEffect(() => {
+    setNumber(nextNumber);
+  }, [nextNumber]);
 
   const selectedOrder = orders.find(order => String(order.id) === orderId) ?? orders[0];
   const provider = suppliers.find(item => item.id === selectedOrder?.id_proveedor);
@@ -261,7 +274,6 @@ export default function FacturasCompraScreen() {
                     showAlert('error', 'No se pudo guardar', result.error ?? 'Error al guardar.');
                     return;
                   }
-                  setNumber(String(Number(number) + 1).padStart(6, '0'));
                   showAlert('success', 'Factura guardada', `${serie}-${number} registrada.`);
                 }}
               />

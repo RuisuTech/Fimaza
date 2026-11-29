@@ -44,7 +44,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 export default function PedidosCompraScreen() {
   const router = useRouter();
   const { isDesktop } = useAdminLayout();
-  const { alert, showAlert, closeAlert } = useAdminAlert();
+  const { alert, showAlert, showConfirm, closeAlert, confirmAlert } = useAdminAlert();
   const { suppliers } = useSuppliers();
   const { products, variants } = useProducts();
   const { tallas } = useCatalogs();
@@ -227,28 +227,50 @@ export default function PedidosCompraScreen() {
               <AdminButton
                 label="Enviar"
                 size="sm"
-                onPress={async () => {
-                  const result = await updatePurchaseOrderStatus(row.id, 'Enviado');
-                  if (!result.success) {
-                    showAlert('error', 'No se pudo enviar', result.error ?? 'Error al guardar.');
-                    return;
-                  }
-                  showAlert('success', 'Pedido enviado', `${row.numero} pasó a Enviado.`);
-                }}
+                onPress={() =>
+                  showConfirm({
+                    title: 'Enviar pedido',
+                    message: `El pedido ${row.numero} pasará a estado Enviado.`,
+                    confirmText: 'Enviar',
+                    onConfirm: async () => {
+                      const result = await updatePurchaseOrderStatus(row.id, 'Enviado');
+                      if (!result.success) {
+                        showAlert(
+                          'error',
+                          'No se pudo enviar',
+                          result.error ?? 'Error al guardar.',
+                        );
+                        return;
+                      }
+                      showAlert('success', 'Pedido enviado', `${row.numero} pasó a Enviado.`);
+                    },
+                  })
+                }
               />
             ) : null}
             {row.estado === 'Enviado' ? (
               <AdminButton
                 label="Atendido"
                 size="sm"
-                onPress={async () => {
-                  const result = await updatePurchaseOrderStatus(row.id, 'Atendido');
-                  if (!result.success) {
-                    showAlert('error', 'No se pudo actualizar', result.error ?? 'Error al guardar.');
-                    return;
-                  }
-                  showAlert('success', 'Pedido atendido', `${row.numero} pasó a Atendido.`);
-                }}
+                onPress={() =>
+                  showConfirm({
+                    title: 'Marcar pedido atendido',
+                    message: `El pedido ${row.numero} pasará a estado Atendido.`,
+                    confirmText: 'Atendido',
+                    onConfirm: async () => {
+                      const result = await updatePurchaseOrderStatus(row.id, 'Atendido');
+                      if (!result.success) {
+                        showAlert(
+                          'error',
+                          'No se pudo actualizar',
+                          result.error ?? 'Error al guardar.',
+                        );
+                        return;
+                      }
+                      showAlert('success', 'Pedido atendido', `${row.numero} pasó a Atendido.`);
+                    },
+                  })
+                }
               />
             ) : null}
           </View>
@@ -425,6 +447,9 @@ export default function PedidosCompraScreen() {
         type={alert.type}
         title={alert.title}
         message={alert.message}
+        showCancel={alert.showCancel}
+        confirmText={alert.confirmText}
+        onConfirm={confirmAlert}
         onClose={closeAlert}
       />
     </AdminPage>
