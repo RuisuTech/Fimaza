@@ -106,6 +106,7 @@ Migraciones en `supabase/migrations/`:
 - `revoke_extra_function_access`: permisos mínimos para funciones.
 - `employee_table_grants`: privilegios RLS para el perfil de empleados y eliminación de `password_hash`.
 - `sprint1_gaps`: campos de proveedores/clientes/productos, `stock_maximo`, bloqueo de login y ajuste de inventario con movimiento.
+- `normalize_clientes`: consolida el modelo de clientes (nombres/apellidos/dirección/RUC/DNI/tipo) y elimina columnas legado.
 
 El esquema SQL Server original queda como referencia en `database/`. El modelo físico equivalente en MySQL 8 para la entrega académica está en `database/mysql_schema.sql` (el runtime usa PostgreSQL/Supabase).
 
@@ -280,7 +281,7 @@ Las tablas de ventas, compras, almacén y auditoría son solo para administrador
 - Login por usuario, email o DNI.
 - Supabase Auth con email/contraseña.
 - Política de contraseña: mínimo 8 caracteres, una mayúscula, un número y un carácter especial.
-- Usuario sugerido: inicial del primer nombre + inicial del apellido paterno (máx. 8 caracteres).
+- Usuario: inicial del primer nombre + inicial del apellido paterno (máx. 8 caracteres).
 - Bloqueo temporal de 15 minutos tras 3 intentos fallidos (`login_attempts`).
 - Sesión persistida en AsyncStorage.
 - Perfil vinculado por `empleados.auth_user_id`.
