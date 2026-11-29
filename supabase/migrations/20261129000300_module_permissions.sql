@@ -402,7 +402,7 @@ declare
   v_line_id bigint;
   v_numero text;
 begin
-  if not public.has_module('Compras') then
+  if not (public.has_module('Compras') or public.has_module('Almacen')) then
     raise exception 'Sin permiso para el módulo de compras';
   end if;
   if p_lines is null or jsonb_array_length(p_lines) = 0 then
