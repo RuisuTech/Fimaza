@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { ADMIN } from '@/constants/adminTheme';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
 export type SummaryTone = 'default' | 'success' | 'warning' | 'muted';
@@ -11,10 +12,10 @@ export interface SummaryItem {
 }
 
 const TONES: Record<SummaryTone, { background: string; border: string; text: string }> = {
-  default: { background: '#eff6ff', border: '#bfdbfe', text: '#1d4ed8' },
-  success: { background: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
-  warning: { background: '#fffbeb', border: '#fde68a', text: '#b45309' },
-  muted: { background: '#f8fafc', border: '#e2e8f0', text: '#64748b' },
+  default: { background: ADMIN.activeSoft, border: ADMIN.activeBorder, text: ADMIN.info },
+  success: { background: ADMIN.successSoft, border: ADMIN.successBorder, text: ADMIN.success },
+  warning: { background: ADMIN.warningSoft, border: ADMIN.warningBorder, text: ADMIN.warning },
+  muted: { background: ADMIN.cardHeader, border: ADMIN.grayBorder, text: ADMIN.grayText },
 };
 
 export default function AdminSummaryChips({ items }: { items: SummaryItem[] }) {

@@ -93,7 +93,11 @@ export default function FacturasCompraScreen() {
       flex: 1,
       align: 'center',
       render: row => (
-        <StatusBadge label={row.estado} tone={STATUS_TONES[row.estado] ?? 'muted'} />
+        <StatusBadge
+          label={row.estado}
+          tone={STATUS_TONES[row.estado] ?? 'muted'}
+          align="center"
+        />
       ),
     },
     {

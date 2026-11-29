@@ -5,6 +5,7 @@ import ModuleTabs, { ModuleTab } from '@/components/admin/ModuleTabs';
 import { ADMIN } from '@/constants/adminTheme';
 import { FontSize, FontWeight, Spacing } from '@/constants/theme';
 import { useAdminLayout } from '@/hooks/useAdminLayout';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface AdminPageProps {
   active: AdminNavKey;
@@ -24,18 +25,25 @@ export default function AdminPage({
   children,
 }: AdminPageProps) {
   const { isMobile } = useAdminLayout();
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.page}>
       <AdminTopNav active={active} />
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, isMobile && styles.scrollContentMobile]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isMobile && styles.scrollContentMobile,
+          { paddingBottom: insets.bottom + Spacing.xxxl },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={[styles.content, { maxWidth }]}>
-          <Text style={[styles.title, isMobile && styles.titleMobile]}>{title}</Text>
+          <Text accessibilityRole="header" style={[styles.title, isMobile && styles.titleMobile]}>
+            {title}
+          </Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           {tabs ? <ModuleTabs items={tabs} /> : null}
           {children}

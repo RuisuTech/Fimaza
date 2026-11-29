@@ -17,13 +17,21 @@ const TONES: Record<BadgeTone, { background: string; text: string }> = {
 export default function StatusBadge({
   label,
   tone = 'muted',
+  align = 'left',
 }: {
   label: string;
   tone?: BadgeTone;
+  align?: 'left' | 'center';
 }) {
   const colors = TONES[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: colors.background }]}>
+    <View
+      style={[
+        styles.badge,
+        { backgroundColor: colors.background },
+        align === 'center' && styles.badgeCenter,
+      ]}
+    >
       <Text style={[styles.text, { color: colors.text }]}>{label}</Text>
     </View>
   );
@@ -35,6 +43,9 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     paddingHorizontal: 9,
     paddingVertical: 4,
+  },
+  badgeCenter: {
+    alignSelf: 'center',
   },
   text: {
     fontSize: FontSize.xs,

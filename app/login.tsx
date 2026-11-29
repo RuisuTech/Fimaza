@@ -21,15 +21,15 @@ import { Spacing, BorderRadius, FontSize, FontWeight, Shadows, TouchTarget } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const PALETTE = {
-  panel: '#0f2b4e',
+  panel: '#0B2545',
   logo: '#3b82f6',
   panelText: '#ffffff',
-  panelMuted: 'rgba(255, 255, 255, 0.62)',
-  panelBody: '#c9d7ea',
+  panelMuted: 'rgba(255, 255, 255, 0.72)',
+  panelBody: '#d5e1f0',
   check: '#8ab4f8',
   page: '#f4f5f7',
   card: '#ffffff',
-  heading: '#111827',
+  heading: '#0B2545',
   subtext: '#6b7280',
   label: '#1f2937',
   inputBorder: '#d0d5dd',
@@ -180,6 +180,7 @@ export default function LoginScreen() {
                 returnKeyType="next"
                 blurOnSubmit={false}
                 onSubmitEditing={() => passwordRef.current?.focus()}
+                accessibilityLabel="Usuario"
               />
             </View>
 
@@ -204,6 +205,7 @@ export default function LoginScreen() {
                   selectionColor={PALETTE.button}
                   returnKeyType="go"
                   onSubmitEditing={handleLogin}
+                  accessibilityLabel="Contraseña"
                 />
                 <TouchableOpacity
                   style={styles.showButton}
@@ -218,7 +220,7 @@ export default function LoginScreen() {
             </View>
 
             {error ? (
-              <View style={styles.alert}>
+              <View style={styles.alert} accessibilityRole="alert">
                 <View style={styles.alertIcon}>
                   <Text style={styles.alertIconText}>!</Text>
                 </View>
@@ -231,6 +233,9 @@ export default function LoginScreen() {
               onPress={handleLogin}
               disabled={loading}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Ingresar"
+              accessibilityState={{ disabled: loading, busy: loading }}
             >
               {loading ? (
                 <ActivityIndicator color="#fff" size="small" />
@@ -243,6 +248,8 @@ export default function LoginScreen() {
               onPress={() => router.push('/forgot-password')}
               activeOpacity={0.8}
               style={styles.forgotButton}
+              accessibilityRole="link"
+              accessibilityLabel="¿Olvidaste tu contraseña?"
             >
               <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
             </TouchableOpacity>
@@ -409,6 +416,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     color: PALETTE.inputText,
     backgroundColor: PALETTE.card,
+    paddingVertical: 0,
   },
   passwordRow: {
     flexDirection: 'row',
@@ -430,6 +438,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PALETTE.card,
+    cursor: 'pointer',
   },
   showButtonText: {
     color: PALETTE.label,
@@ -475,6 +484,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: Spacing.xs,
     ...Shadows.sm,
+    cursor: 'pointer',
   },
   submitButtonDisabled: {
     opacity: 0.7,
@@ -488,6 +498,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginTop: Spacing.lg,
     paddingVertical: 6,
+    cursor: 'pointer',
   },
   forgotText: {
     color: PALETTE.button,

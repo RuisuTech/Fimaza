@@ -120,6 +120,9 @@ export default function GuiaSalidaScreen() {
         <TouchableOpacity
           onPress={() => setLines(previous => previous.filter(item => item.id !== line.id))}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={`Quitar ${line.producto}`}
+          hitSlop={6}
         >
           <Text style={S.linkDanger}>Quitar</Text>
         </TouchableOpacity>

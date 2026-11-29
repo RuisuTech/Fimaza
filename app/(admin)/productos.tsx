@@ -8,52 +8,51 @@ import {
   ScrollView,
   Modal,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
 import ModuleTabs from '@/components/admin/ModuleTabs';
 import { gestionTabs } from '@/constants/adminTabs';
+import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useProducts } from '@/context/ProductsContext';
 import { useCatalogs } from '@/context/CatalogsContext';
 import { useAuth } from '@/context/AuthContext';
 import { useActivity } from '@/context/ActivityContext';
-import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
+import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 import { Producto, ProductoVariante, Inventario, Marca, Talla, Color } from '@/types';
 
 const PALETTE = {
-  page: '#f4f5f7',
-  card: '#ffffff',
-  cardBorder: '#D5DCE6',
-  cardHeader: '#EEF2F7',
-  cardHeaderText: '#334155',
-  heading: '#0B2545',
-  text: '#1f2937',
-  textMuted: '#475569',
-  placeholder: '#94a3b8',
-  inputBorder: '#D5DCE6',
-  active: '#255bb3',
-  white: '#ffffff',
-  tableHead: '#E8EEF6',
-  rowBorder: '#EEF2F7',
-  sizeBg: '#f8fafc',
-  sizeBorder: '#D5DCE6',
-  stockLowBg: '#fef2f2',
-  stockLowText: '#b91c1c',
-  stockOkBg: '#ecfdf5',
-  stockOkText: '#047857',
-  statusActiveBg: '#dcfce7',
-  statusActiveText: '#166534',
-  statusInactiveBg: '#f1f5f9',
-  statusInactiveText: '#64748b',
+  page: ADMIN.page,
+  card: ADMIN.card,
+  cardBorder: ADMIN.border,
+  cardHeader: ADMIN.cardHeader,
+  cardHeaderText: ADMIN.cardHeaderText,
+  heading: ADMIN.heading,
+  text: ADMIN.text,
+  textMuted: ADMIN.textMuted,
+  placeholder: ADMIN.textSoft,
+  inputBorder: ADMIN.inputBorder,
+  active: ADMIN.active,
+  white: ADMIN.white,
+  tableHead: ADMIN.tableHead,
+  rowBorder: ADMIN.rowBorder,
+  sizeBg: ADMIN.cardHeader,
+  sizeBorder: ADMIN.border,
+  stockLowBg: ADMIN.dangerSoft,
+  stockLowText: ADMIN.danger,
+  stockOkBg: ADMIN.successSoft,
+  stockOkText: ADMIN.success,
+  statusActiveBg: ADMIN.statusActiveSoft,
+  statusActiveText: ADMIN.statusActiveText,
+  statusInactiveBg: ADMIN.statusInactiveSoft,
+  statusInactiveText: ADMIN.statusInactiveText,
 };
 
-const CARD_SHADOW = Platform.OS === 'web'
-  ? { boxShadow: '0 2px 8px rgba(15, 43, 78, 0.06)' }
-  : Shadows.sm;
+const CARD_SHADOW = ADMIN_SHADOW;
 
 type FormData = {
   codigo: string;
@@ -129,6 +128,9 @@ function SelectField<T extends string | number | boolean>({
         onPress={() => setOpen(true)}
         activeOpacity={0.8}
         accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: open }}
+        hitSlop={4}
       >
         <Text style={styles.selectText}>{selected?.label ?? 'Seleccionar'}</Text>
         <Ionicons name="chevron-down" size={16} color={PALETTE.textMuted} />
@@ -158,6 +160,8 @@ function SelectField<T extends string | number | boolean>({
                     setOpen(false);
                   }}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                 >
                   <Text
                     style={[
@@ -211,6 +215,7 @@ export default function ProductosScreen() {
   const { log } = useActivity();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
 
@@ -597,12 +602,16 @@ export default function ProductosScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, isMobile && styles.scrollContentMobile]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isMobile && styles.scrollContentMobile,
+          { paddingBottom: insets.bottom + Spacing.xxl },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.content}>
-          <Text style={[styles.title, isMobile && styles.titleMobile]}>
+          <Text accessibilityRole="header" style={[styles.title, isMobile && styles.titleMobile]}>
             Registro de productos
           </Text>
           <Text style={styles.subtitle}>
@@ -766,22 +775,20 @@ export default function ProductosScreen() {
                         />
                       </View>
                     </View>
-                    <View style={styles.rowTwo}>
-                      <View style={styles.rowHalf}>
-                        <Text style={styles.label}>Stock máximo</Text>
-                        <TextInput
-                          style={styles.input}
-                          value={form.stock_maximo}
-                          onChangeText={value =>
-                            setForm(prev => ({ ...prev, stock_maximo: value }))
-                          }
-                          placeholder="0"
-                          placeholderTextColor={PALETTE.placeholder}
-                          keyboardType="number-pad"
-                          underlineColorAndroid="transparent"
-                          selectionColor={PALETTE.active}
-                        />
-                      </View>
+                    <View>
+                      <Text style={styles.label}>Stock máximo</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={form.stock_maximo}
+                        onChangeText={value =>
+                          setForm(prev => ({ ...prev, stock_maximo: value }))
+                        }
+                        placeholder="0"
+                        placeholderTextColor={PALETTE.placeholder}
+                        keyboardType="number-pad"
+                        underlineColorAndroid="transparent"
+                        selectionColor={PALETTE.active}
+                      />
                     </View>
                     <Text style={styles.helpText}>
                       Al llegar al mínimo, el sistema avisa que hay que reponer.
@@ -802,6 +809,8 @@ export default function ProductosScreen() {
                       style={styles.saveButton}
                       onPress={handleSave}
                       activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Guardar producto"
                     >
                       <Text style={styles.saveButtonText}>Guardar producto</Text>
                     </TouchableOpacity>
@@ -809,6 +818,8 @@ export default function ProductosScreen() {
                       style={styles.clearButton}
                       onPress={handleClear}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Nuevo producto"
                     >
                       <Text style={styles.clearButtonText}>NUEVO</Text>
                     </TouchableOpacity>
@@ -816,6 +827,8 @@ export default function ProductosScreen() {
                       style={styles.clearButton}
                       onPress={() => router.back()}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Volver"
                     >
                       <Text style={styles.clearButtonText}>VOLVER</Text>
                     </TouchableOpacity>
@@ -891,7 +904,10 @@ export default function ProductosScreen() {
 
                           return (
                             <View key={row.variant.id} style={styles.tr}>
-                              <Text style={[styles.td, styles.colCodigo, styles.cellText]}>
+                              <Text
+                                style={[styles.td, styles.colCodigo, styles.cellText]}
+                                numberOfLines={1}
+                              >
                                 {row.variant.codigo_barras || '—'}
                               </Text>
                               <Text
@@ -928,7 +944,10 @@ export default function ProductosScreen() {
                                 {row.product.fecha_vencimiento || '—'}
                               </Text>
 
-                              <Text style={[styles.td, styles.colPrecio, styles.cellText]}>
+                              <Text
+                                style={[styles.td, styles.colPrecio, styles.cellText]}
+                                numberOfLines={1}
+                              >
                                 {`S/ ${row.variant.precio_venta.toFixed(2)}`}
                               </Text>
 
@@ -949,7 +968,7 @@ export default function ProductosScreen() {
                                   </Text>
                                 </View>
                                 <Text style={styles.stockMeta}>
-                                  {`mín ${minimum} · máx ${maximum}`}
+                                  {`mín ${minimum} · máx ${maximum > 0 ? maximum : '—'}`}
                                 </Text>
                               </View>
 
@@ -980,6 +999,9 @@ export default function ProductosScreen() {
                                   style={styles.editButton}
                                   onPress={() => handleEdit(row)}
                                   activeOpacity={0.8}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Editar ${row.product.nombre}`}
+                                  hitSlop={4}
                                 >
                                   <Text style={styles.editButtonText}>Editar</Text>
                                 </TouchableOpacity>
@@ -987,6 +1009,9 @@ export default function ProductosScreen() {
                                   style={[styles.editButton, styles.deleteButton]}
                                   onPress={() => handleDelete(row)}
                                   activeOpacity={0.8}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Eliminar ${row.product.nombre}`}
+                                  hitSlop={4}
                                 >
                                   <Text style={styles.deleteButtonText}>Eliminar</Text>
                                 </TouchableOpacity>
@@ -1042,21 +1067,21 @@ const styles = StyleSheet.create({
   },
   title: {
     color: PALETTE.heading,
-    fontSize: 36,
-    lineHeight: 44,
+    fontSize: 34,
+    lineHeight: 42,
     fontWeight: FontWeight.extrabold,
     letterSpacing: -0.5,
   },
   titleMobile: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 27,
+    lineHeight: 33,
   },
   subtitle: {
     color: PALETTE.textMuted,
-    fontSize: 15,
+    fontSize: FontSize.md,
     lineHeight: 22,
     marginTop: Spacing.sm,
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
   },
   columns: {
     flexDirection: 'column',
@@ -1117,7 +1142,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    height: 46,
+    height: 44,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
@@ -1127,7 +1152,7 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.card,
   },
   select: {
-    height: 46,
+    height: 44,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
@@ -1137,6 +1162,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: PALETTE.card,
     gap: Spacing.sm,
+    cursor: 'pointer',
   },
   selectText: {
     color: PALETTE.text,
@@ -1145,7 +1171,7 @@ const styles = StyleSheet.create({
   },
   selectOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 43, 78, 0.35)',
+    backgroundColor: ADMIN.overlay,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.xxl,
@@ -1165,9 +1191,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: 12,
     gap: Spacing.md,
+    cursor: 'pointer',
   },
   selectOptionSelected: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: ADMIN.activeSoft,
   },
   selectOptionText: {
     color: PALETTE.text,
@@ -1179,16 +1206,20 @@ const styles = StyleSheet.create({
   },
   rowTwo: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.md,
   },
   rowHalf: {
     flex: 1,
+    minWidth: 150,
   },
   sizeHalf: {
     flex: 0.7,
+    minWidth: 96,
   },
   colorHalf: {
     flex: 1.3,
+    minWidth: 130,
   },
   helpText: {
     color: PALETTE.textMuted,
@@ -1203,15 +1234,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: ADMIN.grayBorder,
   },
   saveButton: {
     flex: 13,
-    height: 50,
+    minWidth: 160,
+    height: 44,
     backgroundColor: PALETTE.active,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   saveButtonText: {
     color: PALETTE.white,
@@ -1220,13 +1253,15 @@ const styles = StyleSheet.create({
   },
   clearButton: {
     flex: 7,
-    height: 50,
+    minWidth: 96,
+    height: 44,
     backgroundColor: PALETTE.card,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   clearButtonText: {
     color: PALETTE.text,
@@ -1252,7 +1287,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listButton: {
-    height: 46,
+    height: 44,
     paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
@@ -1260,6 +1295,7 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.card,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   listButtonText: {
     color: PALETTE.active,
@@ -1268,7 +1304,7 @@ const styles = StyleSheet.create({
   },
   table: {
     width: '100%',
-    minWidth: 1020,
+    minWidth: 1080,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     borderRadius: BorderRadius.sm,
@@ -1280,11 +1316,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: BorderRadius.sm - 1,
     borderTopRightRadius: BorderRadius.sm - 1,
     borderBottomWidth: 1,
-    borderBottomColor: '#D5DCE6',
+    borderBottomColor: PALETTE.cardBorder,
   },
   th: {
-    color: '#334155',
-    fontSize: 10.5,
+    color: ADMIN.tableHeadText,
+    fontSize: 10,
     fontWeight: FontWeight.bold,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
@@ -1422,6 +1458,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   editButtonText: {
     color: PALETTE.text,
@@ -1430,16 +1467,17 @@ const styles = StyleSheet.create({
   },
   deleteButton: {
     marginTop: 6,
-    borderColor: '#fca5a5',
+    borderColor: ADMIN.dangerBorder,
   },
   deleteButtonText: {
-    color: '#b91c1c',
+    color: ADMIN.danger,
     fontSize: 11,
     fontWeight: FontWeight.semibold,
   },
   emptyRow: {
     paddingVertical: 40,
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    alignItems: 'flex-start',
   },
   emptyText: {
     color: PALETTE.textMuted,

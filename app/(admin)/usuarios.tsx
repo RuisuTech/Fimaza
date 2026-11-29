@@ -8,49 +8,48 @@ import {
   ScrollView,
   Modal,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
 import AdminSummaryChips from '@/components/AdminSummaryChips';
 import ModuleTabs from '@/components/admin/ModuleTabs';
 import { gestionTabs } from '@/constants/adminTabs';
+import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useUsers } from '@/context/UsersContext';
 import { useCatalogs } from '@/context/CatalogsContext';
 import { useAuth } from '@/context/AuthContext';
 import { useActivity } from '@/context/ActivityContext';
-import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
+import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 import { buildUsername, uniqueUsername, matchesUsernameRule } from '@/lib/username';
 import { isStrongPassword, PASSWORD_POLICY_MESSAGE } from '@/lib/password';
 import { Empleado } from '@/types';
 
 const PALETTE = {
-  page: '#f4f5f7',
-  card: '#ffffff',
-  cardBorder: '#D5DCE6',
-  cardHeader: '#f8fafc',
-  cardHeaderText: '#64748b',
-  heading: '#0B2545',
-  text: '#1f2937',
-  textMuted: '#6b7280',
-  inputBorder: '#d0d5dd',
-  active: '#255bb3',
-  dark: '#0B2545',
-  white: '#ffffff',
-  tableHead: '#eef4fb',
-  rowBorder: '#eef2f7',
-  badgeActiveBg: '#dcfce7',
-  badgeActiveText: '#166534',
-  badgeInactiveBg: '#f1f5f9',
-  badgeInactiveText: '#64748b',
+  page: ADMIN.page,
+  card: ADMIN.card,
+  cardBorder: ADMIN.border,
+  cardHeader: ADMIN.cardHeader,
+  cardHeaderText: ADMIN.cardHeaderText,
+  heading: ADMIN.heading,
+  text: ADMIN.text,
+  textMuted: ADMIN.textMuted,
+  inputBorder: ADMIN.inputBorder,
+  active: ADMIN.active,
+  dark: ADMIN.heading,
+  white: ADMIN.white,
+  tableHead: ADMIN.tableHead,
+  rowBorder: ADMIN.rowBorder,
+  badgeActiveBg: ADMIN.statusActiveSoft,
+  badgeActiveText: ADMIN.statusActiveText,
+  badgeInactiveBg: ADMIN.statusInactiveSoft,
+  badgeInactiveText: ADMIN.statusInactiveText,
 };
 
-const CARD_SHADOW = Platform.OS === 'web'
-  ? { boxShadow: '0 2px 8px rgba(15, 43, 78, 0.06)' }
-  : Shadows.sm;
+const CARD_SHADOW = ADMIN_SHADOW;
 
 type FormData = {
   fullName: string;
@@ -115,6 +114,9 @@ function SelectField<T extends string | number | boolean>({
         onPress={() => setOpen(true)}
         activeOpacity={0.8}
         accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: open }}
+        hitSlop={4}
       >
         <Text style={styles.selectText}>{selected?.label ?? 'Seleccionar'}</Text>
         <Ionicons name="chevron-down" size={16} color={PALETTE.textMuted} />
@@ -144,6 +146,8 @@ function SelectField<T extends string | number | boolean>({
                     setOpen(false);
                   }}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                 >
                   <Text
                     style={[
@@ -179,6 +183,7 @@ export default function UsuariosScreen() {
   const { user } = useAuth();
   const { log } = useActivity();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
 
@@ -526,12 +531,18 @@ export default function UsuariosScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, isMobile && styles.scrollContentMobile]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isMobile && styles.scrollContentMobile,
+          { paddingBottom: insets.bottom + Spacing.xxl },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.content}>
-          <Text style={[styles.title, isMobile && styles.titleMobile]}>Registro de usuarios</Text>
+          <Text accessibilityRole="header" style={[styles.title, isMobile && styles.titleMobile]}>
+            Registro de usuarios
+          </Text>
           <Text style={styles.subtitle}>
             Solo el Administrador puede crear, modificar y desactivar usuarios.
           </Text>
@@ -688,6 +699,10 @@ export default function UsuariosScreen() {
                               setForm(prev => ({ ...prev, id_cargo: option.value }));
                             }}
                             activeOpacity={0.8}
+                            accessibilityRole="radio"
+                            accessibilityLabel={option.label}
+                            accessibilityState={{ selected: isActive }}
+                            hitSlop={4}
                           >
                             <Text
                               style={[
@@ -715,6 +730,8 @@ export default function UsuariosScreen() {
                       style={styles.saveButton}
                       onPress={handleSave}
                       activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Guardar usuario"
                     >
                       <Text style={styles.saveButtonText}>Guardar usuario</Text>
                     </TouchableOpacity>
@@ -722,6 +739,8 @@ export default function UsuariosScreen() {
                       style={styles.clearButton}
                       onPress={handleClear}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Limpiar formulario"
                     >
                       <Text style={styles.clearButtonText}>LIMPIAR</Text>
                     </TouchableOpacity>
@@ -759,8 +778,12 @@ export default function UsuariosScreen() {
                         <Text style={[styles.th, styles.colDni]}>DNI</Text>
                         <Text style={[styles.th, styles.colCuenta]}>Cuenta</Text>
                         <Text style={[styles.th, styles.colRol]}>Rol</Text>
-                        <Text style={[styles.th, styles.colEstado]}>Estado</Text>
-                        <Text style={[styles.th, styles.colAcciones]}>Acciones</Text>
+                        <Text style={[styles.th, styles.colEstado, styles.thCenter]}>
+                          Estado
+                        </Text>
+                        <Text style={[styles.th, styles.colAcciones, styles.thCenter]}>
+                          Acciones
+                        </Text>
                       </View>
 
                       {filteredEmployees.length === 0 ? (
@@ -794,7 +817,10 @@ export default function UsuariosScreen() {
                               </Text>
                             </View>
 
-                            <Text style={[styles.td, styles.colDni, styles.cellText]}>
+                            <Text
+                              style={[styles.td, styles.colDni, styles.cellText]}
+                              numberOfLines={1}
+                            >
                               {employee.documento_identidad}
                             </Text>
                             <View style={[styles.td, styles.colCuenta]}>
@@ -811,7 +837,7 @@ export default function UsuariosScreen() {
                               {getRoleLabel(employee.id_cargo)}
                             </Text>
 
-                            <View style={[styles.td, styles.colEstado]}>
+                            <View style={[styles.td, styles.colEstado, styles.tdCenter]}>
                               <View
                                 style={[
                                   styles.badge,
@@ -836,6 +862,9 @@ export default function UsuariosScreen() {
                                 style={styles.editButton}
                                 onPress={() => handleEdit(employee)}
                                 activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Editar ${employee.nombres} ${employee.apellidos}`}
+                                hitSlop={4}
                               >
                                 <Text style={styles.editButtonText}>Editar</Text>
                               </TouchableOpacity>
@@ -848,6 +877,13 @@ export default function UsuariosScreen() {
                                 ]}
                                 onPress={() => handleToggleStatus(employee)}
                                 activeOpacity={0.85}
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  employee.estado
+                                    ? `Desactivar ${employee.nombres} ${employee.apellidos}`
+                                    : `Activar ${employee.nombres} ${employee.apellidos}`
+                                }
+                                hitSlop={4}
                               >
                                 <Text style={styles.statusButtonText}>
                                   {employee.estado ? 'Desactivar' : 'Activar'}
@@ -857,6 +893,9 @@ export default function UsuariosScreen() {
                                 style={styles.deleteButton}
                                 onPress={() => handleDeleteEmployee(employee)}
                                 activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Eliminar ${employee.nombres} ${employee.apellidos}`}
+                                hitSlop={4}
                               >
                                 <Text style={styles.deleteButtonText}>Eliminar</Text>
                               </TouchableOpacity>
@@ -917,21 +956,21 @@ const styles = StyleSheet.create({
   },
   title: {
     color: PALETTE.heading,
-    fontSize: 36,
-    lineHeight: 44,
+    fontSize: 34,
+    lineHeight: 42,
     fontWeight: FontWeight.extrabold,
     letterSpacing: -0.5,
   },
   titleMobile: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 27,
+    lineHeight: 33,
   },
   subtitle: {
     color: PALETTE.textMuted,
     fontSize: FontSize.md,
     lineHeight: 22,
     marginTop: Spacing.sm,
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
   },
   columns: {
     flexDirection: 'column',
@@ -993,7 +1032,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    height: 46,
+    height: 44,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
@@ -1011,14 +1050,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   revealButton: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PALETTE.card,
+    cursor: 'pointer',
   },
   helpText: {
     color: PALETTE.textMuted,
@@ -1027,7 +1067,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   select: {
-    height: 46,
+    height: 44,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
@@ -1037,6 +1077,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: PALETTE.card,
     gap: Spacing.sm,
+    cursor: 'pointer',
   },
   selectText: {
     color: PALETTE.text,
@@ -1045,7 +1086,7 @@ const styles = StyleSheet.create({
   },
   selectOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 43, 78, 0.35)',
+    backgroundColor: ADMIN.overlay,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.xxl,
@@ -1065,9 +1106,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: 12,
     gap: Spacing.md,
+    cursor: 'pointer',
   },
   selectOptionSelected: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: ADMIN.activeSoft,
   },
   selectOptionText: {
     color: PALETTE.text,
@@ -1089,6 +1131,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     backgroundColor: PALETTE.card,
+    cursor: 'pointer',
   },
   roleOptionActive: {
     borderColor: PALETTE.active,
@@ -1104,16 +1147,19 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 4,
   },
   saveButton: {
     flex: 7,
-    height: 46,
+    minWidth: 150,
+    height: 44,
     backgroundColor: PALETTE.active,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   saveButtonText: {
     color: PALETTE.white,
@@ -1122,13 +1168,15 @@ const styles = StyleSheet.create({
   },
   clearButton: {
     flex: 3,
-    height: 46,
+    minWidth: 96,
+    height: 44,
     backgroundColor: PALETTE.card,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   clearButtonText: {
     color: PALETTE.text,
@@ -1147,7 +1195,7 @@ const styles = StyleSheet.create({
   },
   table: {
     width: '100%',
-    minWidth: 660,
+    minWidth: 760,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     borderRadius: BorderRadius.sm,
@@ -1162,13 +1210,16 @@ const styles = StyleSheet.create({
     borderBottomColor: PALETTE.cardBorder,
   },
   th: {
-    color: '#334155',
+    color: ADMIN.tableHeadText,
     fontSize: 10,
     fontWeight: FontWeight.bold,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     paddingHorizontal: 10,
     paddingVertical: 12,
+  },
+  thCenter: {
+    textAlign: 'center',
   },
   tr: {
     flexDirection: 'row',
@@ -1180,6 +1231,10 @@ const styles = StyleSheet.create({
   td: {
     paddingHorizontal: 10,
     paddingVertical: 12,
+  },
+  tdCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cellText: {
     color: PALETTE.text,
@@ -1206,7 +1261,7 @@ const styles = StyleSheet.create({
     flex: 0.9,
   },
   colAcciones: {
-    flex: 2,
+    flex: 2.6,
   },
   userCell: {
     flexDirection: 'row',
@@ -1217,12 +1272,12 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 6,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: ADMIN.graySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#374151',
+    color: ADMIN.grayText,
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
   },
@@ -1257,15 +1312,20 @@ const styles = StyleSheet.create({
   actionsCell: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: 6,
   },
   editButton: {
+    minHeight: 30,
+    justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: 10,
     paddingVertical: 7,
+    cursor: 'pointer',
   },
   editButtonText: {
     color: PALETTE.text,
@@ -1273,16 +1333,19 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   statusButton: {
+    minHeight: 30,
+    justifyContent: 'center',
     backgroundColor: PALETTE.dark,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: 10,
     paddingVertical: 7,
+    cursor: 'pointer',
   },
   statusButtonDanger: {
-    backgroundColor: '#b91c1c',
+    backgroundColor: ADMIN.danger,
   },
   statusButtonSuccess: {
-    backgroundColor: '#047857',
+    backgroundColor: ADMIN.success,
   },
   statusButtonText: {
     color: PALETTE.white,
@@ -1290,21 +1353,25 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   deleteButton: {
+    minHeight: 30,
+    justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,
-    borderColor: '#fca5a5',
+    borderColor: ADMIN.dangerBorder,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: 10,
     paddingVertical: 7,
+    cursor: 'pointer',
   },
   deleteButtonText: {
-    color: '#b91c1c',
+    color: ADMIN.danger,
     fontSize: 11,
     fontWeight: FontWeight.semibold,
   },
   emptyRow: {
     paddingVertical: 40,
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    alignItems: 'flex-start',
   },
   emptyText: {
     color: PALETTE.textMuted,

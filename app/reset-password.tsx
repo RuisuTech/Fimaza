@@ -100,19 +100,23 @@ export default function ResetPasswordScreen() {
                 style={styles.button}
                 onPress={() => router.replace('/login')}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Ir al inicio de sesión"
               >
                 <Text style={styles.buttonText}>Ir al inicio de sesión</Text>
               </TouchableOpacity>
             </>
           ) : !hasSession ? (
             <>
-              <Text style={styles.errorText}>
+              <Text style={styles.errorText} accessibilityRole="alert">
                 El enlace es inválido o expiró. Solicita uno nuevo.
               </Text>
               <TouchableOpacity
                 style={styles.button}
                 onPress={() => router.replace('/forgot-password')}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Solicitar nuevo enlace"
               >
                 <Text style={styles.buttonText}>Solicitar nuevo enlace</Text>
               </TouchableOpacity>
@@ -131,6 +135,7 @@ export default function ResetPasswordScreen() {
                 autoCorrect={false}
                 underlineColorAndroid="transparent"
                 selectionColor={PALETTE.active}
+                accessibilityLabel="Contraseña"
               />
               <Text style={[styles.label, styles.secondLabel]}>Confirmar contraseña</Text>
               <TextInput
@@ -144,13 +149,21 @@ export default function ResetPasswordScreen() {
                 autoCorrect={false}
                 underlineColorAndroid="transparent"
                 selectionColor={PALETTE.active}
+                accessibilityLabel="Confirmar contraseña"
               />
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? (
+                <Text style={styles.errorText} accessibilityRole="alert">
+                  {error}
+                </Text>
+              ) : null}
               <TouchableOpacity
                 style={[styles.button, loading && styles.buttonDisabled]}
                 onPress={handleSave}
                 disabled={loading}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Guardar contraseña"
+                accessibilityState={{ disabled: loading, busy: loading }}
               >
                 {loading ? (
                   <ActivityIndicator color="#fff" size="small" />
@@ -181,7 +194,9 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.card,
     borderRadius: BorderRadius.lg,
     padding: Spacing.xxxl,
-    ...Shadows.lg,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 12px 32px rgba(15, 43, 78, 0.10)' }
+      : Shadows.lg),
   },
   iconCircle: {
     width: 56,
@@ -220,6 +235,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     color: PALETTE.text,
     backgroundColor: PALETTE.card,
+    paddingVertical: 0,
   },
   errorText: {
     color: PALETTE.error,
@@ -234,6 +250,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.lg,
+    cursor: 'pointer',
   },
   buttonDisabled: { opacity: 0.7 },
   buttonText: {

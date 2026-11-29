@@ -6,9 +6,11 @@ import { ADMIN } from '@/constants/adminTheme';
 export default function Checkbox({
   checked,
   onToggle,
+  label = 'Seleccionar',
 }: {
   checked: boolean;
   onToggle: () => void;
+  label?: string;
 }) {
   return (
     <TouchableOpacity
@@ -17,6 +19,8 @@ export default function Checkbox({
       activeOpacity={0.8}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      hitSlop={8}
     >
       <Ionicons
         name={checked ? 'checkbox' : 'square-outline'}

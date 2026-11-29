@@ -7,8 +7,8 @@ import {
   StyleSheet,
   ScrollView,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
@@ -16,31 +16,30 @@ import AdminSummaryChips from '@/components/AdminSummaryChips';
 import ModuleTabs from '@/components/admin/ModuleTabs';
 import SelectField from '@/components/admin/SelectField';
 import { gestionTabs } from '@/constants/adminTabs';
+import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useSuppliers } from '@/context/SuppliersContext';
-import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
+import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 import { Proveedor } from '@/types';
 
 const PALETTE = {
-  page: '#f4f5f7',
-  card: '#ffffff',
-  cardBorder: '#D5DCE6',
-  cardHeader: '#f8fafc',
-  cardHeaderText: '#64748b',
-  heading: '#0B2545',
-  text: '#1f2937',
-  textMuted: '#6b7280',
-  inputBorder: '#d0d5dd',
-  active: '#255bb3',
-  white: '#ffffff',
-  tableHead: '#eef4fb',
-  rowBorder: '#eef2f7',
-  avatarBg: '#eaf2ff',
-  avatarText: '#1e3a8a',
+  page: ADMIN.page,
+  card: ADMIN.card,
+  cardBorder: ADMIN.border,
+  cardHeader: ADMIN.cardHeader,
+  cardHeaderText: ADMIN.cardHeaderText,
+  heading: ADMIN.heading,
+  text: ADMIN.text,
+  textMuted: ADMIN.textMuted,
+  inputBorder: ADMIN.inputBorder,
+  active: ADMIN.active,
+  white: ADMIN.white,
+  tableHead: ADMIN.tableHead,
+  rowBorder: ADMIN.rowBorder,
+  avatarBg: ADMIN.avatarBg,
+  avatarText: ADMIN.avatarText,
 };
 
-const CARD_SHADOW = Platform.OS === 'web'
-  ? { boxShadow: '0 2px 8px rgba(15, 43, 78, 0.06)' }
-  : Shadows.sm;
+const CARD_SHADOW = ADMIN_SHADOW;
 
 type FormData = {
   ruc: string;
@@ -72,6 +71,7 @@ const getInitial = (name: string) => name.trim().charAt(0).toUpperCase() || 'P';
 export default function ProveedoresScreen() {
   const { suppliers, addSupplier, updateSupplier, toggleSupplierStatus } = useSuppliers();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
 
@@ -220,12 +220,16 @@ export default function ProveedoresScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, isMobile && styles.scrollContentMobile]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isMobile && styles.scrollContentMobile,
+          { paddingBottom: insets.bottom + Spacing.xxl },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.content}>
-          <Text style={[styles.title, isMobile && styles.titleMobile]}>
+          <Text accessibilityRole="header" style={[styles.title, isMobile && styles.titleMobile]}>
             Registro de proveedores
           </Text>
           <Text style={styles.subtitle}>
@@ -348,6 +352,10 @@ export default function ProveedoresScreen() {
                       style={styles.saveButton}
                       onPress={handleSave}
                       activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        editingSupplier ? 'Guardar cambios' : 'Guardar proveedor'
+                      }
                     >
                       <Text style={styles.saveButtonText}>
                         {editingSupplier ? 'Guardar cambios' : 'Guardar proveedor'}
@@ -357,6 +365,8 @@ export default function ProveedoresScreen() {
                       style={styles.clearButton}
                       onPress={handleClear}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Limpiar"
                     >
                       <Text style={styles.clearButtonText}>LIMPIAR</Text>
                     </TouchableOpacity>
@@ -435,13 +445,22 @@ export default function ProveedoresScreen() {
                               </Text>
                             </View>
 
-                            <Text style={[styles.td, styles.colRuc, styles.cellText]}>
+                            <Text
+                              style={[styles.td, styles.colRuc, styles.cellText]}
+                              numberOfLines={1}
+                            >
                               {supplier.ruc}
                             </Text>
-                            <Text style={[styles.td, styles.colContacto, styles.cellText]}>
+                            <Text
+                              style={[styles.td, styles.colContacto, styles.cellText]}
+                              numberOfLines={1}
+                            >
                               {supplier.contacto || '—'}
                             </Text>
-                            <Text style={[styles.td, styles.colTelefono, styles.cellText]}>
+                            <Text
+                              style={[styles.td, styles.colTelefono, styles.cellText]}
+                              numberOfLines={1}
+                            >
                               {supplier.telefono || '—'}
                             </Text>
                             <Text
@@ -482,6 +501,9 @@ export default function ProveedoresScreen() {
                                 style={styles.editButton}
                                 onPress={() => handleEdit(supplier)}
                                 activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Editar ${supplier.razon_social}`}
+                                hitSlop={4}
                               >
                                 <Text style={styles.editButtonText}>Editar</Text>
                               </TouchableOpacity>
@@ -492,6 +514,13 @@ export default function ProveedoresScreen() {
                                 ]}
                                 onPress={() => handleToggleStatus(supplier)}
                                 activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  supplier.estado
+                                    ? `Desactivar ${supplier.razon_social}`
+                                    : `Activar ${supplier.razon_social}`
+                                }
+                                hitSlop={4}
                               >
                                 <Text
                                   style={[
@@ -549,21 +578,21 @@ const styles = StyleSheet.create({
   },
   title: {
     color: PALETTE.heading,
-    fontSize: 36,
-    lineHeight: 44,
+    fontSize: 34,
+    lineHeight: 42,
     fontWeight: FontWeight.extrabold,
     letterSpacing: -0.5,
   },
   titleMobile: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 27,
+    lineHeight: 33,
   },
   subtitle: {
     color: PALETTE.textMuted,
     fontSize: FontSize.md,
     lineHeight: 22,
     marginTop: Spacing.sm,
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
   },
   columns: {
     flexDirection: 'column',
@@ -625,7 +654,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    height: 46,
+    height: 44,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
@@ -636,23 +665,28 @@ const styles = StyleSheet.create({
   },
   rowTwo: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.md,
   },
   rowHalf: {
     flex: 1,
+    minWidth: 150,
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 4,
   },
   saveButton: {
     flex: 7,
-    height: 46,
+    minWidth: 150,
+    height: 44,
     backgroundColor: PALETTE.active,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   saveButtonText: {
     color: PALETTE.white,
@@ -661,13 +695,15 @@ const styles = StyleSheet.create({
   },
   clearButton: {
     flex: 3,
-    height: 46,
+    minWidth: 96,
+    height: 44,
     backgroundColor: PALETTE.card,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   clearButtonText: {
     color: PALETTE.text,
@@ -686,7 +722,7 @@ const styles = StyleSheet.create({
   },
   table: {
     width: '100%',
-    minWidth: 980,
+    minWidth: 1040,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     borderRadius: BorderRadius.sm,
@@ -701,7 +737,7 @@ const styles = StyleSheet.create({
     borderBottomColor: PALETTE.cardBorder,
   },
   th: {
-    color: '#334155',
+    color: ADMIN.tableHeadText,
     fontSize: 10,
     fontWeight: FontWeight.bold,
     letterSpacing: 0.6,
@@ -783,12 +819,15 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   editButton: {
+    minHeight: 30,
+    justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: 10,
     paddingVertical: 7,
+    cursor: 'pointer',
   },
   editButtonText: {
     color: PALETTE.text,
@@ -796,23 +835,26 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   toggleButton: {
+    minHeight: 30,
+    justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,
-    borderColor: '#86efac',
+    borderColor: ADMIN.successBorder,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: 10,
     paddingVertical: 7,
+    cursor: 'pointer',
   },
   toggleButtonDanger: {
-    borderColor: '#fca5a5',
+    borderColor: ADMIN.dangerBorder,
   },
   toggleButtonText: {
-    color: '#166534',
+    color: ADMIN.statusActiveText,
     fontSize: 11,
     fontWeight: FontWeight.semibold,
   },
   toggleButtonTextDanger: {
-    color: '#b91c1c',
+    color: ADMIN.danger,
   },
   statusPill: {
     borderRadius: BorderRadius.full,
@@ -820,24 +862,25 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   statusActive: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: ADMIN.statusActiveSoft,
   },
   statusInactive: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: ADMIN.statusInactiveSoft,
   },
   statusText: {
     fontSize: 10,
     fontWeight: FontWeight.bold,
   },
   statusTextActive: {
-    color: '#166534',
+    color: ADMIN.statusActiveText,
   },
   statusTextInactive: {
-    color: '#64748b',
+    color: ADMIN.statusInactiveText,
   },
   emptyRow: {
     paddingVertical: 40,
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    alignItems: 'flex-start',
   },
   emptyText: {
     color: PALETTE.textMuted,

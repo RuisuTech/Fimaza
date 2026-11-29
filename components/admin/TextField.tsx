@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -49,6 +49,8 @@ export default function TextField({
   style,
   inputStyle,
 }: TextFieldProps) {
+  const [focused, setFocused] = useState(false);
+
   return (
     <View style={[styles.wrapper, style]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -57,6 +59,7 @@ export default function TextField({
           styles.inputRow,
           compact && styles.inputRowCompact,
           !editable && styles.inputDisabled,
+          focused && editable && styles.inputRowFocused,
         ]}
       >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
@@ -82,6 +85,10 @@ export default function TextField({
           underlineColorAndroid="transparent"
           selectionColor={ADMIN.active}
           textAlignVertical={multiline ? 'top' : 'center'}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          accessibilityLabel={label ?? placeholder}
+          accessibilityState={{ disabled: !editable }}
         />
       </View>
       {helpText ? <Text style={styles.helpText}>{helpText}</Text> : null}
@@ -113,6 +120,9 @@ const styles = StyleSheet.create({
   inputRowCompact: {
     height: 34,
     paddingHorizontal: 8,
+  },
+  inputRowFocused: {
+    borderColor: ADMIN.active,
   },
   inputDisabled: {
     backgroundColor: ADMIN.graySoft,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Spacing, BorderRadius, FontSize, FontWeight, Shadows, TouchTarget } from '@/constants/theme';
@@ -52,15 +52,23 @@ export default function AlertModal({
   };
 
   return (
-    <Modal visible={visible} animationType="fade" transparent>
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <View style={[styles.overlay, { backgroundColor: C.overlay }]}>
         <View style={[styles.modal, { backgroundColor: C.surface }]}>
-          <View style={[styles.iconCircle, { backgroundColor: config.bgColor }]}>
-            <Ionicons name={config.icon} size={36} color={config.color} />
-          </View>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={[styles.iconCircle, { backgroundColor: config.bgColor }]}>
+              <Ionicons name={config.icon} size={36} color={config.color} />
+            </View>
 
-          <Text style={[styles.title, { color: C.text }]}>{title}</Text>
-          <Text style={[styles.message, { color: C.textSecondary }]}>{message}</Text>
+            <Text style={[styles.title, { color: C.text }]} accessibilityRole="header">
+              {title}
+            </Text>
+            <Text style={[styles.message, { color: C.textSecondary }]}>{message}</Text>
+          </ScrollView>
 
           <View style={styles.actions}>
             {showCancel && (
@@ -68,6 +76,8 @@ export default function AlertModal({
                 style={[styles.cancelBtn, { borderColor: C.border, backgroundColor: C.surface }]}
                 onPress={handleCancel}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={cancelText}
               >
                 <Text style={[styles.cancelText, { color: C.textSecondary }]}>{cancelText}</Text>
               </TouchableOpacity>
@@ -76,6 +86,8 @@ export default function AlertModal({
               style={[styles.confirmBtn, { backgroundColor: config.color }]}
               onPress={handleConfirm}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={confirmText}
             >
               <Text style={styles.confirmText}>{confirmText}</Text>
             </TouchableOpacity>
@@ -97,9 +109,19 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xl,
     padding: Spacing.xxl,
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 380,
+    maxHeight: '100%',
     alignItems: 'center',
-    ...Shadows.lg,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 16px 40px rgba(15, 43, 78, 0.18)' }
+      : Shadows.lg),
+  },
+  scroll: {
+    width: '100%',
+    flexShrink: 1,
+  },
+  scrollContent: {
+    alignItems: 'center',
   },
   iconCircle: {
     width: 72,

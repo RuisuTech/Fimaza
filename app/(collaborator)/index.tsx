@@ -5,26 +5,25 @@ import {
   ScrollView,
   StyleSheet,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AdminTopNav from '@/components/AdminTopNav';
+import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useAuth } from '@/context/AuthContext';
-import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
+import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
 const PALETTE = {
-  page: '#f4f5f7',
-  card: '#ffffff',
-  cardBorder: '#e5e7eb',
-  heading: '#0f2b4e',
-  textMuted: '#6b7280',
-  active: '#255bb3',
-  activeLight: '#eff6ff',
+  page: ADMIN.page,
+  card: ADMIN.card,
+  cardBorder: ADMIN.border,
+  heading: ADMIN.heading,
+  textMuted: ADMIN.textMuted,
+  active: ADMIN.active,
+  activeLight: ADMIN.activeSoft,
 };
 
-const CARD_SHADOW = Platform.OS === 'web'
-  ? { boxShadow: '0 2px 8px rgba(15, 43, 78, 0.06)' }
-  : Shadows.sm;
+const CARD_SHADOW = ADMIN_SHADOW;
 
 const ROLE_VIEWS: Record<
   string,
@@ -47,6 +46,7 @@ const ROLE_VIEWS: Record<
 export default function CollaboratorHome() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isMobile = width < 700;
   const firstName = user?.name?.split(' ')[0] || 'colaborador';
   const roleView = ROLE_VIEWS[user?.role ?? ''] ?? {
@@ -65,11 +65,12 @@ export default function CollaboratorHome() {
         contentContainerStyle={[
           styles.scrollContent,
           isMobile && styles.scrollContentMobile,
+          { paddingBottom: insets.bottom + Spacing.xxxl },
         ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
-          <Text style={[styles.title, isMobile && styles.titleMobile]}>
+          <Text accessibilityRole="header" style={[styles.title, isMobile && styles.titleMobile]}>
             Hola, {firstName}
           </Text>
           <Text style={styles.subtitle}>
@@ -129,21 +130,21 @@ const styles = StyleSheet.create({
   },
   title: {
     color: PALETTE.heading,
-    fontSize: 36,
-    lineHeight: 44,
+    fontSize: 34,
+    lineHeight: 42,
     fontWeight: FontWeight.extrabold,
     letterSpacing: -0.5,
   },
   titleMobile: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 27,
+    lineHeight: 33,
   },
   subtitle: {
     color: PALETTE.textMuted,
     fontSize: FontSize.md,
     lineHeight: 22,
     marginTop: Spacing.sm,
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
   },
   card: {
     backgroundColor: PALETTE.card,

@@ -6,29 +6,28 @@ import {
   StyleSheet,
   ScrollView,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AdminTopNav from '@/components/AdminTopNav';
-import { Spacing, BorderRadius, FontSize, FontWeight, Shadows } from '@/constants/theme';
+import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
+import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
 const PALETTE = {
-  page: '#f4f5f7',
-  card: '#ffffff',
-  cardBorder: '#D5DCE6',
-  cardHeader: '#f8fafc',
-  cardHeaderText: '#64748b',
-  cardNumber: '#94a3b8',
-  heading: '#0B2545',
-  textMuted: '#6b7280',
-  active: '#255bb3',
-  white: '#ffffff',
+  page: ADMIN.page,
+  card: ADMIN.card,
+  cardBorder: ADMIN.border,
+  cardHeader: ADMIN.cardHeader,
+  cardHeaderText: ADMIN.cardHeaderText,
+  cardNumber: ADMIN.textSoft,
+  heading: ADMIN.heading,
+  textMuted: ADMIN.textMuted,
+  active: ADMIN.active,
+  white: ADMIN.white,
 };
 
-const CARD_SHADOW = Platform.OS === 'web'
-  ? { boxShadow: '0 2px 8px rgba(15, 43, 78, 0.06)' }
-  : Shadows.sm;
+const CARD_SHADOW = ADMIN_SHADOW;
 
 interface ModuleDef {
   id: string;
@@ -99,6 +98,7 @@ function ModuleCard({ module, isMobile, isTablet, onOpen }: ModuleCardProps) {
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel={`Abrir ${module.title}`}
+          hitSlop={4}
         >
           <Text style={styles.cardButtonText}>Abrir →</Text>
         </TouchableOpacity>
@@ -142,6 +142,7 @@ function TicketCard() {
 export default function AdminDashboard() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
 
@@ -156,11 +157,17 @@ export default function AdminDashboard() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, isMobile && styles.scrollContentMobile]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isMobile && styles.scrollContentMobile,
+          { paddingBottom: insets.bottom + Spacing.xxl },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
-          <Text style={[styles.title, isMobile && styles.titleMobile]}>Panel principal</Text>
+          <Text accessibilityRole="header" style={[styles.title, isMobile && styles.titleMobile]}>
+            Panel principal
+          </Text>
           <Text style={styles.subtitle}>
             Elige un módulo para empezar. Verás solo lo que tu rol permite.
           </Text>
@@ -243,21 +250,21 @@ const styles = StyleSheet.create({
   },
   title: {
     color: PALETTE.heading,
-    fontSize: 36,
-    lineHeight: 44,
+    fontSize: 34,
+    lineHeight: 42,
     fontWeight: FontWeight.extrabold,
     letterSpacing: -0.5,
   },
   titleMobile: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 27,
+    lineHeight: 33,
   },
   subtitle: {
     color: PALETTE.textMuted,
     fontSize: FontSize.md,
     lineHeight: 22,
     marginTop: Spacing.sm,
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
   },
   mainLayout: {
     flexDirection: 'column',
@@ -313,7 +320,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: BorderRadius.md - 1,
     borderTopRightRadius: BorderRadius.md - 1,
     borderBottomWidth: 1,
-    borderBottomColor: '#eef2f7',
+    borderBottomColor: ADMIN.rowBorder,
     gap: Spacing.sm,
   },
   cardSection: {
@@ -347,10 +354,13 @@ const styles = StyleSheet.create({
   },
   cardButton: {
     alignSelf: 'flex-start',
+    minHeight: 40,
+    justifyContent: 'center',
     backgroundColor: PALETTE.active,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: 14,
     paddingVertical: 10,
+    cursor: 'pointer',
   },
   cardButtonText: {
     color: PALETTE.white,
@@ -401,7 +411,7 @@ const styles = StyleSheet.create({
   ticketDashed: {
     borderTopWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#cbd5e1',
+    borderColor: ADMIN.border,
     marginVertical: Spacing.lg,
   },
   ticketItems: {
@@ -414,18 +424,18 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   ticketItem: {
-    color: '#334155',
+    color: ADMIN.grayText,
     fontSize: FontSize.sm,
     letterSpacing: 0.4,
     flexShrink: 1,
   },
   ticketPrice: {
-    color: '#334155',
+    color: ADMIN.grayText,
     fontSize: FontSize.sm,
   },
   ticketSolid: {
     borderTopWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: ADMIN.rowBorder,
     marginVertical: Spacing.lg,
   },
   ticketTotal: {

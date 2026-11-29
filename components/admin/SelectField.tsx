@@ -56,6 +56,9 @@ export default function SelectField<T extends string | number>({
         }}
         activeOpacity={0.8}
         accessibilityRole="button"
+        accessibilityLabel={label ?? placeholder}
+        accessibilityState={{ disabled, expanded: open }}
+        hitSlop={4}
       >
         <Text
           style={[
@@ -102,6 +105,8 @@ export default function SelectField<T extends string | number>({
                         setOpen(false);
                       }}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
                     >
                       <Text
                         style={[styles.optionText, isSelected && styles.optionTextSelected]}
@@ -144,6 +149,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: ADMIN.card,
     gap: 8,
+    cursor: 'pointer',
   },
   selectCompact: {
     height: 34,
@@ -174,21 +180,26 @@ const styles = StyleSheet.create({
   menu: {
     width: '100%',
     maxWidth: 360,
+    maxHeight: '90%',
     backgroundColor: ADMIN.card,
     borderRadius: BorderRadius.md,
     paddingVertical: 8,
     ...ADMIN_SHADOW,
   },
   menuScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
     maxHeight: 320,
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 44,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     gap: 12,
+    cursor: 'pointer',
   },
   optionSelected: {
     backgroundColor: ADMIN.activeSoft,

@@ -18,6 +18,22 @@ export default function Root({ children }: PropsWithChildren) {
         />
         <meta name="theme-color" content="#0B2545" />
         <link rel="icon" href="/favicon.ico" />
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              input:focus,
+              textarea:focus {
+                outline: 2px solid #255bb3;
+                outline-offset: -1px;
+              }
+              a,
+              [role="button"],
+              [role="link"] {
+                -webkit-tap-highlight-color: transparent;
+              }
+            `,
+          }}
+        />
         <ScrollViewStyleReset />
       </head>
       <body>{children}</body>

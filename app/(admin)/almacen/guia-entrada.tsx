@@ -136,9 +136,9 @@ export default function GuiaEntradaScreen() {
       align: 'center',
       render: line =>
         line.recibido >= line.esperado ? (
-          <StatusBadge label="Completo" tone="success" />
+          <StatusBadge label="Completo" tone="success" align="center" />
         ) : (
-          <StatusBadge label="Incompleto" tone="warning" />
+          <StatusBadge label="Incompleto" tone="warning" align="center" />
         ),
     },
   ];

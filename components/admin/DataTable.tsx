@@ -27,12 +27,18 @@ export default function DataTable<T>({
   emptyText = 'Sin registros',
 }: DataTableProps<T>) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator
+      nestedScrollEnabled
+      contentContainerStyle={styles.scrollContent}
+    >
       <View style={[styles.table, { minWidth }]}>
         <View style={styles.header}>
           {columns.map(column => (
             <Text
               key={column.key}
+              accessibilityRole="header"
               style={[
                 styles.th,
                 { flex: column.flex, textAlign: column.align ?? 'left' },
@@ -73,6 +79,9 @@ export default function DataTable<T>({
 }
 
 const styles = StyleSheet.create({
+  scrollContent: {
+    flexGrow: 1,
+  },
   table: {
     width: '100%',
     borderWidth: 1,
@@ -84,12 +93,12 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EEF4FB',
+    backgroundColor: ADMIN.tableHead,
     borderBottomWidth: 1,
     borderBottomColor: ADMIN.border,
   },
   th: {
-    color: '#334155',
+    color: ADMIN.tableHeadText,
     fontSize: 10,
     fontWeight: FontWeight.bold,
     letterSpacing: 0.6,
@@ -117,7 +126,8 @@ const styles = StyleSheet.create({
   },
   emptyRow: {
     paddingVertical: 40,
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    alignItems: 'flex-start',
   },
   emptyText: {
     color: ADMIN.textMuted,

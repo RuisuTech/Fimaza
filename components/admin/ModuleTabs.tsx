@@ -33,7 +33,9 @@ export default function ModuleTabs({ items }: { items: ModuleTab[] }) {
             }}
             activeOpacity={0.8}
             accessibilityRole="button"
+            accessibilityLabel={item.label}
             accessibilityState={{ selected: item.active }}
+            hitSlop={4}
           >
             <Text style={[styles.label, item.active && styles.labelActive]}>{item.label}</Text>
           </TouchableOpacity>
@@ -65,6 +67,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: BorderRadius.sm - 2,
+    cursor: 'pointer',
   },
   tabActive: {
     backgroundColor: ADMIN.active,

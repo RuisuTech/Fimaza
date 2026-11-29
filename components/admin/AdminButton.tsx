@@ -46,8 +46,8 @@ export default function AdminButton({
         {
           backgroundColor: tone.background,
           borderColor: tone.border,
-          height: isSmall ? 34 : 44,
-          paddingHorizontal: isSmall ? 10 : 14,
+          height: isSmall ? 38 : 44,
+          paddingHorizontal: isSmall ? 12 : 14,
         },
         fullWidth && styles.fullWidth,
         disabled && styles.disabled,
@@ -57,9 +57,15 @@ export default function AdminButton({
       disabled={disabled}
       activeOpacity={0.82}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      hitSlop={6}
     >
       {icon ? <Ionicons name={icon} size={isSmall ? 15 : 17} color={tone.text} /> : null}
-      <Text style={[styles.label, { color: tone.text, fontSize: isSmall ? 11 : FontSize.sm }]}>
+      <Text
+        numberOfLines={1}
+        style={[styles.label, { color: tone.text, fontSize: isSmall ? 11 : FontSize.sm }]}
+      >
         {label}
       </Text>
     </TouchableOpacity>
@@ -74,6 +80,7 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 1,
     borderRadius: BorderRadius.sm,
+    cursor: 'pointer',
   },
   fullWidth: {
     width: '100%',

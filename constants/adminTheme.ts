@@ -24,6 +24,22 @@ export const ADMIN = {
   graySoft: '#F1F5F9',
   grayText: '#475569',
   white: '#ffffff',
+  inputBorder: '#D0D5DD',
+  tableHead: '#EEF4FB',
+  tableHeadText: '#334155',
+  cardHeaderText: '#64748B',
+  activeBorder: '#BFDBFE',
+  successBorder: '#A7F3D0',
+  warningBorder: '#FDE68A',
+  dangerBorder: '#FCA5A5',
+  grayBorder: '#E2E8F0',
+  avatarBg: '#EAF2FF',
+  avatarText: '#1E3A8A',
+  statusActiveSoft: '#DCFCE7',
+  statusActiveText: '#166534',
+  statusInactiveSoft: '#F1F5F9',
+  statusInactiveText: '#64748B',
+  overlay: 'rgba(15, 43, 78, 0.35)',
 };
 
 export const ADMIN_SHADOW =

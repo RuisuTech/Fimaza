@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import AdminPage from '@/components/admin/AdminPage';
 import AdminCard from '@/components/admin/AdminCard';
 import AdminButton from '@/components/admin/AdminButton';
@@ -11,7 +11,6 @@ import { almacenTabs } from '@/constants/adminTabs';
 import { adminScreenStyles as S } from '@/constants/adminStyles';
 import { ADMIN } from '@/constants/adminTheme';
 import { FontWeight } from '@/constants/theme';
-import { useAdminLayout } from '@/hooks/useAdminLayout';
 import { useAdminAlert } from '@/hooks/useAdminAlert';
 import { useCatalogs } from '@/context/CatalogsContext';
 import { useProducts } from '@/context/ProductsContext';
@@ -31,7 +30,6 @@ interface InventoryRow {
 const FREQUENCIES = ['Diario', 'Semanal', 'Quincenal', 'Mensual', 'Anual'];
 
 export default function InventarioScreen() {
-  const { isMobile } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
   const { inventory, variants, products } = useProducts();
   const { tallas } = useCatalogs();
@@ -129,6 +127,7 @@ export default function InventarioScreen() {
         <StatusBadge
           label={row.estado}
           tone={row.estado === 'Stock bajo' ? 'warning' : 'success'}
+          align="center"
         />
       ),
     },
@@ -144,20 +143,29 @@ export default function InventarioScreen() {
       <View style={S.stack}>
         <AdminCard title="Filtros del inventario">
           <View style={styles.filters}>
-            <View style={[S.segmented, isMobile && styles.segmentedMobile]}>
-              {FREQUENCIES.map(item => (
-                <TouchableOpacity
-                  key={item}
-                  style={[S.segment, frequency === item && S.segmentActive]}
-                  onPress={() => setFrequency(item)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[S.segmentText, frequency === item && S.segmentTextActive]}>
-                    {item}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.segmentedScroll}
+            >
+              <View style={S.segmented}>
+                {FREQUENCIES.map(item => (
+                  <TouchableOpacity
+                    key={item}
+                    style={[S.segment, frequency === item && S.segmentActive]}
+                    onPress={() => setFrequency(item)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={item}
+                    accessibilityState={{ selected: frequency === item }}
+                  >
+                    <Text style={[S.segmentText, frequency === item && S.segmentTextActive]}>
+                      {item}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
             <View style={styles.dateRow}>
               <TextField
                 label="Desde"
@@ -251,8 +259,8 @@ const styles = StyleSheet.create({
     gap: 12,
     flexWrap: 'wrap',
   },
-  segmentedMobile: {
-    alignSelf: 'stretch',
+  segmentedScroll: {
+    paddingRight: 4,
   },
   entry: {
     color: ADMIN.success,

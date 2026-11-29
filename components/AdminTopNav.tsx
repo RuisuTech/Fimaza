@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { useActivity } from '@/context/ActivityContext';
+import { ADMIN } from '@/constants/adminTheme';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
 export type AdminNavKey =
@@ -25,10 +26,10 @@ export type AdminNavKey =
   | 'Reportes';
 
 const PALETTE = {
-  panel: '#0B2545',
-  active: '#255bb3',
+  panel: ADMIN.heading,
+  active: ADMIN.active,
   logo: '#3b82f6',
-  white: '#ffffff',
+  white: ADMIN.white,
   navText: 'rgba(255, 255, 255, 0.78)',
 };
 
@@ -87,7 +88,9 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
         }}
         activeOpacity={0.8}
         accessibilityRole="link"
+        accessibilityLabel={link.label}
         accessibilityState={{ selected: isActive }}
+        hitSlop={4}
       >
         <Text style={[styles.navLinkText, isActive && styles.navLinkTextActive]}>
           {link.label}
@@ -228,8 +231,11 @@ const styles = StyleSheet.create({
   },
   navLink: {
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 10,
+    minHeight: 40,
+    justifyContent: 'center',
     borderRadius: BorderRadius.sm,
+    cursor: 'pointer',
   },
   navLinkActive: {
     backgroundColor: PALETTE.active,
@@ -251,8 +257,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   logoutButton: {
-    minHeight: 32,
+    minHeight: 40,
+    minWidth: 40,
+    alignItems: 'center',
     justifyContent: 'center',
+    cursor: 'pointer',
   },
   rolePill: {
     borderWidth: 1,

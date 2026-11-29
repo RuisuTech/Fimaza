@@ -103,15 +103,23 @@ export default function ForgotPasswordScreen() {
                 autoCorrect={false}
                 underlineColorAndroid="transparent"
                 selectionColor={PALETTE.active}
+                accessibilityLabel="Correo electrónico"
               />
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? (
+                <Text style={styles.errorText} accessibilityRole="alert">
+                  {error}
+                </Text>
+              ) : null}
 
               <TouchableOpacity
                 style={[styles.button, loading && styles.buttonDisabled]}
                 onPress={handleSend}
                 disabled={loading}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Enviar enlace"
+                accessibilityState={{ disabled: loading, busy: loading }}
               >
                 {loading ? (
                   <ActivityIndicator color="#fff" size="small" />
@@ -122,7 +130,12 @@ export default function ForgotPasswordScreen() {
             </>
           )}
 
-          <TouchableOpacity onPress={() => router.replace('/login')} style={styles.backButton}>
+          <TouchableOpacity
+            onPress={() => router.replace('/login')}
+            style={styles.backButton}
+            accessibilityRole="link"
+            accessibilityLabel="Volver al inicio de sesión"
+          >
             <Text style={styles.backText}>Volver al inicio de sesión</Text>
           </TouchableOpacity>
         </View>
@@ -146,7 +159,9 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.card,
     borderRadius: BorderRadius.lg,
     padding: Spacing.xxxl,
-    ...Shadows.lg,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 12px 32px rgba(15, 43, 78, 0.10)' }
+      : Shadows.lg),
   },
   iconCircle: {
     width: 56,
@@ -184,6 +199,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     color: PALETTE.text,
     backgroundColor: PALETTE.card,
+    paddingVertical: 0,
   },
   errorText: {
     color: PALETTE.error,
@@ -197,6 +213,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.lg,
+    cursor: 'pointer',
   },
   buttonDisabled: { opacity: 0.7 },
   buttonText: {
@@ -222,6 +239,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginTop: Spacing.xl,
     paddingVertical: 6,
+    cursor: 'pointer',
   },
   backText: {
     color: PALETTE.active,
