@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
+import AlertModal from '@/components/AlertModal';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
 export type AdminNavKey =
@@ -45,6 +46,7 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
   const isCompact = width < 420;
   const navScrollRef = useRef<ScrollView>(null);
   const navPositions = useRef<Record<string, { x: number; width: number }>>({});
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
     const position = navPositions.current[active];
@@ -93,8 +95,13 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
       : []),
   ];
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setConfirmLogout(true);
+  };
+
+  const performLogout = async () => {
+    setConfirmLogout(false);
     await logout();
     router.dismissAll();
     router.replace('/login');
@@ -210,6 +217,17 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
           {rightActions}
         </View>
       )}
+
+      <AlertModal
+        visible={confirmLogout}
+        type="warning"
+        title="Cerrar sesión"
+        message="¿Deseas salir del sistema? Podrás volver a ingresar cuando quieras."
+        showCancel
+        confirmText="Cerrar sesión"
+        onConfirm={performLogout}
+        onClose={() => setConfirmLogout(false)}
+      />
     </>
   );
 }

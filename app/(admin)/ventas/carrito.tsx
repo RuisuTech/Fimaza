@@ -56,7 +56,9 @@ export default function CarritoScreen() {
   const selectedVariant = variants.find(variant => String(variant.id) === variantId);
   const selectedInventory = inventory.find(item => item.id_variante === selectedVariant?.id);
   const activeClients = clients.filter(client => client.estado);
-  const selectedClient = activeClients.find(client => client.id === clientId) ?? activeClients[0];
+  const selectedClient = clientId
+    ? activeClients.find(client => client.id === clientId)
+    : undefined;
 
   const productOptions = products
     .filter(product =>
@@ -363,7 +365,9 @@ export default function CarritoScreen() {
               />
             </View>
             <Text style={S.helpText}>
-              Stock disponible: {selectedInventory?.stock_actual ?? 0} unidades.
+              {selectedVariant
+                ? `Stock disponible: ${selectedInventory?.stock_actual ?? 0} unidades.`
+                : 'Selecciona un producto y talla para ver el stock.'}
             </Text>
           </AdminCard>
 
@@ -389,7 +393,11 @@ export default function CarritoScreen() {
             />
             <View style={S.clientBox}>
               <Text style={S.clientName}>
-                {selectedClient ? clientDisplayName(selectedClient) : 'Sin clientes registrados'}
+                {selectedClient
+                  ? clientDisplayName(selectedClient)
+                  : activeClients.length === 0
+                    ? 'Sin clientes registrados'
+                    : 'Selecciona un cliente'}
               </Text>
               <Text style={S.clientMeta}>
                 {selectedClient ? clientDocument(selectedClient) : '—'}

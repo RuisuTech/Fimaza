@@ -138,8 +138,9 @@ export default function ReporteVentasScreen() {
     const totalDays = Math.max(1, Math.floor((lastDay.getTime() - firstDay.getTime()) / dayMs) + 1);
     const bucketCount = Math.min(12, totalDays);
     const bucketSize = Math.ceil(totalDays / bucketCount);
+    const buckets = Math.ceil(totalDays / bucketSize);
 
-    const bars = Array.from({ length: bucketCount }, (_, index) => {
+    const bars = Array.from({ length: buckets }, (_, index) => {
       const bucketStart = new Date(firstDay);
       bucketStart.setDate(firstDay.getDate() + index * bucketSize);
       const bucketEnd = new Date(bucketStart);

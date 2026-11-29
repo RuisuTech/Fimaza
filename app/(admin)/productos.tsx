@@ -908,6 +908,7 @@ export default function ProductosScreen() {
                     </View>
                   </View>
 
+                  <Text style={styles.tableHint}>Desliza horizontalmente para ver todas las columnas.</Text>
                   <TableScrollView>
                     <View style={styles.table}>
                       <View style={styles.tableHeader}>
@@ -1548,6 +1549,11 @@ const styles = StyleSheet.create({
     color: ADMIN.danger,
     fontSize: 11,
     fontWeight: FontWeight.semibold,
+  },
+  tableHint: {
+    color: PALETTE.textMuted,
+    fontSize: 11,
+    marginBottom: 8,
   },
   emptyRow: {
     paddingVertical: 40,

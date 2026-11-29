@@ -81,7 +81,7 @@ test('admin can open all operational modules', async ({ page }) => {
 
   for (const [route, title] of modules) {
     await page.goto(route);
-    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
 });
 
@@ -116,6 +116,7 @@ test('admin can log out', async ({ page }) => {
 
   await login(page, adminEmail!, adminPassword!);
   await expect(page.getByText('Panel principal', { exact: true })).toBeVisible();
-  await page.getByText('Cerrar sesión', { exact: true }).click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).first().click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).last().click();
   await expect(page.getByText('Iniciar sesión', { exact: true })).toBeVisible();
 });

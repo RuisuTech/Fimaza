@@ -566,7 +566,9 @@ export default function VentasGuiaSalidaScreen() {
               />
             </View>
             <Text style={S.helpText}>
-              Stock disponible: {selectedInventory?.stock_actual ?? 0}.
+              {selectedVariant
+                ? `Stock disponible: ${selectedInventory?.stock_actual ?? 0}.`
+                : 'Selecciona un producto y talla para ver el stock.'}
               {editingGuideId
                 ? ' Al guardar, las cantidades ajustan el inventario automáticamente.'
                 : ''}
