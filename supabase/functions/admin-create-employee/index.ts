@@ -79,6 +79,18 @@ Deno.serve(async req => {
     if (usuario.length > 8) {
       return json({ error: 'El usuario debe tener como máximo 8 caracteres' }, 400);
     }
+    const usernameBase = `${nombres.charAt(0)}${apellidos.charAt(0)}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    if (
+      usernameBase &&
+      !(usuario === usernameBase || new RegExp(`^${usernameBase}\\d{1,6}$`).test(usuario))
+    ) {
+      return json(
+        { error: 'El usuario debe usar la inicial del nombre y la del apellido paterno' },
+        400,
+      );
+    }
     if (![1, 2, 3].includes(idCargo)) {
       return json({ error: 'Cargo inválido' }, 400);
     }
