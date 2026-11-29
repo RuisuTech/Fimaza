@@ -30,12 +30,15 @@ interface OrderDetail {
 const STATUS_TONES: Record<string, BadgeTone> = {
   Emitida: 'info',
   Recibida: 'success',
+  Pagada: 'success',
+  Anulada: 'danger',
 };
 
 export default function OrdenCompraScreen() {
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
-  const { quotes, quoteDetails, orders, createOrderFromQuote } = usePurchases();
+  const { quotes, quoteDetails, orders, createOrderFromQuote, updateOrderStatus } =
+    usePurchases();
   const { suppliers } = useSuppliers();
   const { products, variants } = useProducts();
   const { tallas } = useCatalogs();
@@ -54,9 +57,15 @@ export default function OrdenCompraScreen() {
     setOrderNumber(nextOrder);
   }, [nextOrder]);
 
-  const selectedQuote = quotes.find(quote => String(quote.id) === quoteId) ?? quotes[0];
+  const acceptedQuotes = quotes.filter(
+    quote =>
+      quote.estado === 'Aceptada' &&
+      !orders.some(order => order.id_cotizacion === quote.id),
+  );
+  const selectedQuote =
+    acceptedQuotes.find(quote => String(quote.id) === quoteId) ?? acceptedQuotes[0];
   const details = quoteDetails.filter(detail => detail.id_cotizacion === selectedQuote?.id);
-  const quoteOptions = quotes.map(quote => ({
+  const quoteOptions = acceptedQuotes.map(quote => ({
     label: `${quote.numero} · ${quote.estado}`,
     value: String(quote.id),
   }));
@@ -233,6 +242,30 @@ export default function OrdenCompraScreen() {
           align="center"
         />
       ),
+    },
+    {
+      key: 'acciones',
+      label: 'Acciones',
+      flex: 0.9,
+      align: 'center',
+      render: row =>
+        row.estado === 'Emitida' ? (
+          <AdminButton
+            label="Anular"
+            variant="danger"
+            size="sm"
+            onPress={async () => {
+              const result = await updateOrderStatus(row.id, 'Anulada');
+              if (!result.success) {
+                showAlert('error', 'No se pudo anular', result.error ?? 'Error al guardar.');
+                return;
+              }
+              showAlert('success', 'Orden anulada', `${row.numero} fue anulada.`);
+            }}
+          />
+        ) : (
+          <Text style={S.textMuted}>—</Text>
+        ),
     },
   ];
 

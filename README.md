@@ -17,7 +17,7 @@ El sistema está operativo para uso interno/admin con estas vistas:
 - Ventas: Carrito con búsqueda, cambio de cantidad, descuento y boleta PDF.
 - Reportes: Reporte de ventas y exportación CSV.
 - Almacén: Guía de salida, guía de entrada, inventario y faltantes.
-- Compras: Pedidos, cotizaciones, orden de compra y facturas.
+- Compras: Pedidos, cotizaciones multilínea, notificación a proveedor, orden de compra (Emitida/Recibida/Anulada) y facturas.
 - Colaboradores: pantalla de “Módulos en preparación”.
 
 ## Stack
@@ -110,6 +110,7 @@ Migraciones en `supabase/migrations/`:
 - `accounts_security`: fecha de creación y permisos por módulo en empleados, rol Jefe de Ventas, políticas configurables y auditoría de cuentas.
 - `module_permissions`: `has_module`, RLS y RPCs por módulo para Ventas, Compras y Almacén.
 - `sales_discount`: descuento en ventas, precio vigente validado en servidor y stock acumulado por variante.
+- `purchases_block`: cotizaciones editables/multilínea, proveedor activo, órdenes aceptadas, estado Anulada y escritura de compras por módulo.
 
 El esquema SQL Server original queda como referencia en `database/`. El modelo físico equivalente en MySQL 8 para la entrega académica está en `database/mysql_schema.sql` (el runtime usa PostgreSQL/Supabase).
 
@@ -266,6 +267,7 @@ erDiagram
 - `create_entry_guide`
 - `create_purchase_order`
 - `create_quote`
+- `update_quote`
 - `create_order_from_quote`
 - `create_invoice`
 
@@ -299,6 +301,7 @@ Las tablas de ventas, compras, almacén y auditoría son solo para administrador
 - `admin-create-employee`: crea usuario en Auth y perfil.
 - `admin-update-employee`: actualiza email, contraseña y perfil.
 - `admin-delete-employee`: elimina usuario de Auth y perfil.
+- `notify-provider`: envía la cotización al correo del proveedor usando Resend.
 
 Nunca coloques `SUPABASE_SERVICE_ROLE_KEY` en el cliente. Supabase la inyecta en las Edge Functions.
 
@@ -319,6 +322,15 @@ Plantillas HTML en `supabase/email-templates/`:
 - `confirmation.html`
 
 Configurar en Supabase Dashboard → Authentication → Email Templates.
+
+Para `notify-provider` (envío de cotizaciones al proveedor) configura en Supabase Edge Functions → Secrets:
+
+```text
+RESEND_API_KEY=sb_...
+RESEND_FROM=soporte@ruisu.tech
+```
+
+Sin `RESEND_API_KEY` la notificación devuelve un error claro en la UI.
 
 ## Backups
 

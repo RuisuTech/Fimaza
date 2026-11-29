@@ -157,6 +157,12 @@ test('critical transactional flows persist and keep stock consistent', async () 
     expect(quote.error).toBeNull();
     created.quote = Number(quote.data.id);
 
+    const accepted = await admin
+      .from('cotizaciones_compra')
+      .update({ estado: 'Aceptada' })
+      .eq('id', quote.data.id);
+    expect(accepted.error).toBeNull();
+
     const order = await admin.rpc('create_order_from_quote', {
       p_quote_id: quote.data.id,
       p_numero: null,

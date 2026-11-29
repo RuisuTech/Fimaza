@@ -23,6 +23,11 @@ interface CreateQuoteInput {
   validUntil?: string;
 }
 
+interface UpdateQuoteInput extends CreateQuoteInput {
+  quoteId: number;
+  fecha?: string;
+}
+
 interface CreatePurchaseOrderInput {
   providerId: number;
   lines: PurchaseLine[];
@@ -62,15 +67,30 @@ interface PurchasesContextType {
   isLoading: boolean;
   refresh: () => Promise<void>;
   createQuote: (input: CreateQuoteInput) => Promise<PurchaseResult>;
+  updateQuote: (input: UpdateQuoteInput) => Promise<PurchaseResult>;
+  deleteQuote: (id: number) => Promise<PurchaseResult>;
   createPurchaseOrder: (input: CreatePurchaseOrderInput) => Promise<PurchaseResult>;
   createOrderFromQuote: (input: CreateOrderInput) => Promise<PurchaseResult>;
   createInvoice: (input: CreateInvoiceInput) => Promise<PurchaseResult>;
   updatePurchaseOrderStatus: (id: number, status: string) => Promise<PurchaseResult>;
   updateQuoteStatus: (id: number, status: string) => Promise<PurchaseResult>;
+  updateOrderStatus: (id: number, status: string) => Promise<PurchaseResult>;
   updateInvoiceStatus: (id: number, status: string) => Promise<PurchaseResult>;
+  notifyProvider: (quoteId: number) => Promise<PurchaseResult>;
 }
 
 const PurchasesContext = createContext<PurchasesContextType | undefined>(undefined);
+
+async function getFunctionMessage(error: unknown, fallback: string): Promise<string> {
+  const response = (error as { context?: Response } | null)?.context;
+  if (response && typeof response.json === 'function') {
+    try {
+      const body = await response.json();
+      if (body && typeof body.error === 'string') return body.error;
+    } catch {}
+  }
+  return error instanceof Error ? error.message : fallback;
+}
 
 function mapQuote(row: any): CotizacionCompra {
   return {
@@ -247,6 +267,35 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     return { success: true };
   };
 
+  const updateQuote = async (input: UpdateQuoteInput): Promise<PurchaseResult> => {
+    if (input.lines.length === 0) {
+      return { success: false, error: 'Agrega al menos una línea.' };
+    }
+
+    const { error } = await supabase.rpc('update_quote', {
+      p_quote_id: input.quoteId,
+      p_provider_id: input.providerId,
+      p_fecha: input.fecha ?? new Date().toISOString().slice(0, 10),
+      p_valid_until: input.validUntil ?? null,
+      p_lines: input.lines.map(line => ({
+        variant_id: line.variantId,
+        cantidad: line.cantidad,
+        precio_unitario: line.precioUnitario,
+      })),
+    });
+
+    if (error) return { success: false, error: error.message };
+    await refresh();
+    return { success: true };
+  };
+
+  const deleteQuote = async (id: number): Promise<PurchaseResult> => {
+    const { error } = await supabase.from('cotizaciones_compra').delete().eq('id', id);
+    if (error) return { success: false, error: error.message };
+    await refresh();
+    return { success: true };
+  };
+
   const createPurchaseOrder = async (
     input: CreatePurchaseOrderInput,
   ): Promise<PurchaseResult> => {
@@ -329,6 +378,29 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     return { success: true };
   };
 
+  const updateOrderStatus = async (id: number, status: string): Promise<PurchaseResult> => {
+    const { error } = await supabase
+      .from('ordenes_compra')
+      .update({ estado: status })
+      .eq('id', id);
+    if (error) return { success: false, error: error.message };
+    await refresh();
+    return { success: true };
+  };
+
+  const notifyProvider = async (quoteId: number): Promise<PurchaseResult> => {
+    const { error } = await supabase.functions.invoke('notify-provider', {
+      body: { quote_id: quoteId },
+    });
+    if (error) {
+      return {
+        success: false,
+        error: await getFunctionMessage(error, 'No se pudo notificar al proveedor'),
+      };
+    }
+    return { success: true };
+  };
+
   return (
     <PurchasesContext.Provider
       value={{
@@ -342,12 +414,16 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         isLoading,
         refresh,
         createQuote,
+        updateQuote,
+        deleteQuote,
         createPurchaseOrder,
         createOrderFromQuote,
         createInvoice,
         updatePurchaseOrderStatus,
         updateQuoteStatus,
+        updateOrderStatus,
         updateInvoiceStatus,
+        notifyProvider,
       }}
     >
       {children}

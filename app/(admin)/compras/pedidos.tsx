@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import AdminPage from '@/components/admin/AdminPage';
 import AdminCard from '@/components/admin/AdminCard';
@@ -21,6 +22,9 @@ import { usePurchases } from '@/context/PurchasesContext';
 import { useSuppliers } from '@/context/SuppliersContext';
 import { PedidoCompra } from '@/types';
 
+const defaultRequiredDate = () =>
+  new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+
 interface PendingLine {
   id: string;
   variantId: number;
@@ -38,6 +42,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 };
 
 export default function PedidosCompraScreen() {
+  const router = useRouter();
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
   const { suppliers } = useSuppliers();
@@ -49,12 +54,14 @@ export default function PedidosCompraScreen() {
     createPurchaseOrder,
     createQuote,
     updatePurchaseOrderStatus,
+    refresh,
   } = usePurchases();
   const [provider, setProvider] = useState('');
   const [productId, setProductId] = useState('');
   const [variantId, setVariantId] = useState('');
   const [qty, setQty] = useState('1');
-  const [requiredDate, setRequiredDate] = useState('2026-11-30');
+  const [unitPrice, setUnitPrice] = useState('');
+  const [requiredDate, setRequiredDate] = useState(defaultRequiredDate());
   const [lines, setLines] = useState<PendingLine[]>([]);
 
   const providerOptions = suppliers
@@ -81,9 +88,21 @@ export default function PedidosCompraScreen() {
 
   const addLine = () => {
     const quantity = Number(qty);
+    const price = Number(unitPrice.replace(',', '.'));
     const variant = variants.find(item => String(item.id) === variantId);
-    if (!selectedProduct || !variant || !Number.isInteger(quantity) || quantity <= 0) {
-      showAlert('warning', 'Datos incompletos', 'Selecciona producto, talla y cantidad.');
+    if (
+      !selectedProduct ||
+      !variant ||
+      !Number.isInteger(quantity) ||
+      quantity <= 0 ||
+      !Number.isFinite(price) ||
+      price < 0
+    ) {
+      showAlert(
+        'warning',
+        'Datos incompletos',
+        'Selecciona producto, talla y una cantidad/precio válidos.',
+      );
       return;
     }
     Haptics.selectionAsync();
@@ -95,11 +114,12 @@ export default function PedidosCompraScreen() {
         producto: selectedProduct.nombre,
         talla: tallas.find(talla => talla.id === variant.id_talla)?.numero_talla ?? '—',
         cantidad: quantity,
-        precio: variant.precio_compra,
-        total: quantity * variant.precio_compra,
+        precio: price,
+        total: quantity * price,
       },
     ]);
     setQty('1');
+    setUnitPrice('');
   };
 
   const columns: DataTableColumn<PedidoCompra>[] = [
@@ -280,9 +300,17 @@ export default function PedidosCompraScreen() {
                 keyboardType="number-pad"
                 style={S.fieldSmall}
               />
+              <TextField
+                label="Precio unitario"
+                value={unitPrice}
+                onChangeText={setUnitPrice}
+                keyboardType="decimal-pad"
+                prefix="S/"
+                style={S.fieldSmall}
+              />
             </View>
             <AdminButton
-              label="+ Agregar otra línea"
+              label="+ Agregar producto"
               variant="secondary"
               fullWidth
               onPress={addLine}
@@ -293,13 +321,28 @@ export default function PedidosCompraScreen() {
                 {lines.map(line => (
                   <View key={line.id} style={styles.pendingRow}>
                     <Text style={S.text}>
-                      {line.producto} · T{line.talla} · {line.cantidad}
+                      {line.producto} · T{line.talla} · {line.cantidad} × S/{' '}
+                      {line.precio.toFixed(2)}
                     </Text>
                     <Text style={S.textBold}>S/ {line.total.toFixed(2)}</Text>
+                    <TouchableOpacity
+                      onPress={() =>
+                        setLines(previous => previous.filter(item => item.id !== line.id))
+                      }
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Eliminar ${line.producto}`}
+                    >
+                      <Text style={S.linkDanger}>Quitar</Text>
+                    </TouchableOpacity>
                   </View>
                 ))}
                 <View style={S.summaryRow}>
-                  <Text style={S.summaryLabel}>Total pendiente</Text>
+                  <Text style={S.summaryLabel}>Subtotal</Text>
+                  <Text style={S.summaryValue}>S/ {pendingTotal.toFixed(2)}</Text>
+                </View>
+                <View style={S.summaryRow}>
+                  <Text style={S.summaryLabel}>Total</Text>
                   <Text style={S.summaryValue}>S/ {pendingTotal.toFixed(2)}</Text>
                 </View>
               </View>
@@ -312,7 +355,7 @@ export default function PedidosCompraScreen() {
             />
             <View style={S.actionsRow}>
               <AdminButton
-                label="Registrar pedido"
+                label="Generar pedido"
                 style={S.actionFlex}
                 onPress={async () => {
                   if (!provider) {
@@ -341,10 +384,18 @@ export default function PedidosCompraScreen() {
                 }}
               />
               <AdminButton
-                label="Limpiar"
+                label="Nuevo"
                 variant="secondary"
-                style={S.actionFlex}
-                onPress={() => setLines([])}
+                onPress={() => {
+                  setProvider('');
+                  setLines([]);
+                }}
+              />
+              <AdminButton label="Listar" variant="secondary" onPress={() => void refresh()} />
+              <AdminButton
+                label="Retornar"
+                variant="secondary"
+                onPress={() => router.back()}
               />
             </View>
           </AdminCard>

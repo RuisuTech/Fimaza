@@ -8,9 +8,11 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AdminTopNav from '@/components/AdminTopNav';
+import { useProducts } from '@/context/ProductsContext';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
@@ -141,10 +143,15 @@ function TicketCard() {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { inventory } = useProducts();
+  const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
+
+  const lowStockCount = inventory.filter(
+    item => item.stock_actual <= item.stock_minimo,
+  ).length;
 
   const handleOpen = (route: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -171,6 +178,31 @@ export default function AdminDashboard() {
           <Text style={styles.subtitle}>
             Elige un módulo para empezar. Verás solo lo que tu rol permite.
           </Text>
+
+          {lowStockCount > 0 ? (
+            <TouchableOpacity
+              style={styles.stockAlert}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push('/(admin)/almacen/faltantes' as any);
+              }}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir productos con stock bajo"
+            >
+              <View style={styles.stockAlertIcon}>
+                <Ionicons name="alert-circle-outline" size={20} color="#b45309" />
+              </View>
+              <View style={styles.stockAlertBody}>
+                <Text style={styles.stockAlertTitle}>Alerta de reabastecimiento</Text>
+                <Text style={styles.stockAlertText}>
+                  {lowStockCount} producto(s) llegaron al stock mínimo. Genera un pedido de
+                  faltantes.
+                </Text>
+              </View>
+              <Text style={styles.stockAlertAction}>Ver</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <View style={[styles.mainLayout, isDesktop && styles.mainLayoutDesktop]}>
             <View style={[styles.modulesColumn, isDesktop && styles.modulesColumnDesktop]}>
@@ -450,5 +482,43 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textAlign: 'center',
     marginTop: Spacing.xl,
+  },
+  stockAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: '#FFF7EA',
+    borderWidth: 1,
+    borderColor: '#F5C26B',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.xl,
+  },
+  stockAlertIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stockAlertBody: {
+    flex: 1,
+    gap: 2,
+  },
+  stockAlertTitle: {
+    color: '#92400E',
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+  },
+  stockAlertText: {
+    color: '#78350F',
+    fontSize: FontSize.xs,
+    lineHeight: 16,
+  },
+  stockAlertAction: {
+    color: '#B45309',
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
   },
 });
