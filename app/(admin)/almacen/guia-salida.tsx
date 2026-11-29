@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -31,12 +31,11 @@ export default function GuiaSalidaScreen() {
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
   const { user } = useAuth();
-  const { exitGuides, createExitGuide, refresh } = useWarehouse();
+  const { createExitGuide, nextGuideNumber, refresh } = useWarehouse();
   const { products, variants, inventory } = useProducts();
   const { tallas } = useCatalogs();
 
-  const nextGuide = `GS-${String(exitGuides.length + 1).padStart(4, '0')}`;
-  const [guide, setGuide] = useState(nextGuide);
+  const [guide, setGuide] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [reason, setReason] = useState('Venta');
   const [reference, setReference] = useState('');
@@ -45,9 +44,14 @@ export default function GuiaSalidaScreen() {
   const [qty, setQty] = useState('1');
   const [lines, setLines] = useState<ExitLine[]>([]);
 
+  const loadNextGuide = useCallback(async () => {
+    const next = await nextGuideNumber('salida');
+    if (next) setGuide(next);
+  }, [nextGuideNumber]);
+
   useEffect(() => {
-    setGuide(nextGuide);
-  }, [nextGuide]);
+    void loadNextGuide();
+  }, [loadNextGuide]);
 
   const selectedProduct = products.find(product => String(product.id) === productId);
   const productVariants = variants.filter(variant => variant.id_producto === selectedProduct?.id);
@@ -275,7 +279,13 @@ export default function GuiaSalidaScreen() {
                   return;
                 }
                 setLines([]);
-                showAlert('success', 'Guía emitida', `${guide} · ${totalPairs} pares.`);
+                setReference('');
+                showAlert(
+                  'success',
+                  'Guía emitida',
+                  `${result.numero ?? guide} · ${totalPairs} pares.`,
+                );
+                void loadNextGuide();
               }}
             />
             <AdminButton
@@ -285,6 +295,7 @@ export default function GuiaSalidaScreen() {
               onPress={() => {
                 setLines([]);
                 setReference('');
+                void loadNextGuide();
               }}
             />
             <AdminButton label="Listar" variant="secondary" fullWidth onPress={() => void refresh()} />

@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  ReactNode,
+} from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -45,6 +52,10 @@ interface UpdateExitGuideHeaderInput {
   destinatario?: string;
 }
 
+interface UpdateExitGuideInput extends UpdateExitGuideHeaderInput {
+  lines: ExitLine[];
+}
+
 interface CreateEntryGuideInput {
   numero: string;
   fecha: string;
@@ -57,6 +68,7 @@ interface CreateEntryGuideInput {
 interface WarehouseResult {
   success: boolean;
   error?: string;
+  numero?: string;
 }
 
 interface WarehouseContextType {
@@ -69,11 +81,13 @@ interface WarehouseContextType {
   refresh: () => Promise<void>;
   createExitGuide: (input: CreateExitGuideInput) => Promise<WarehouseResult>;
   createSalesExitGuide: (input: CreateSalesExitGuideInput) => Promise<WarehouseResult>;
+  updateExitGuide: (id: number, input: UpdateExitGuideInput) => Promise<WarehouseResult>;
   updateExitGuideHeader: (
     id: number,
     input: UpdateExitGuideHeaderInput,
   ) => Promise<WarehouseResult>;
   cancelExitGuide: (id: number) => Promise<WarehouseResult>;
+  nextGuideNumber: (tipo: 'salida' | 'ventas' | 'entrada') => Promise<string>;
   createEntryGuide: (input: CreateEntryGuideInput) => Promise<WarehouseResult>;
 }
 
@@ -193,7 +207,7 @@ export function WarehouseProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'Agrega al menos un producto.' };
     }
 
-    const { error } = await supabase.rpc('create_exit_guide', {
+    const { data, error } = await supabase.rpc('create_exit_guide', {
       p_numero: input.numero,
       p_fecha: input.fecha,
       p_motivo: input.motivo,
@@ -206,7 +220,7 @@ export function WarehouseProvider({ children }: { children: ReactNode }) {
 
     if (error) return { success: false, error: error.message };
     await refresh();
-    return { success: true };
+    return { success: true, numero: (data as { numero?: string } | null)?.numero };
   };
 
   const createSalesExitGuide = async (
@@ -216,7 +230,7 @@ export function WarehouseProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'Agrega al menos un producto.' };
     }
 
-    const { error } = await supabase.rpc('create_sales_exit_guide', {
+    const { data, error } = await supabase.rpc('create_sales_exit_guide', {
       p_numero: input.numero,
       p_fecha: input.fecha,
       p_motivo: input.motivo,
@@ -230,7 +244,32 @@ export function WarehouseProvider({ children }: { children: ReactNode }) {
 
     if (error) return { success: false, error: error.message };
     await refresh();
-    return { success: true };
+    return { success: true, numero: (data as { numero?: string } | null)?.numero };
+  };
+
+  const updateExitGuide = async (
+    id: number,
+    input: UpdateExitGuideInput,
+  ): Promise<WarehouseResult> => {
+    if (input.lines.length === 0) {
+      return { success: false, error: 'Agrega al menos un producto.' };
+    }
+
+    const { data, error } = await supabase.rpc('update_exit_guide', {
+      p_guide_id: id,
+      p_fecha: input.fecha,
+      p_motivo: input.motivo,
+      p_referencia: input.referencia,
+      p_destinatario: input.destinatario ?? null,
+      p_lines: input.lines.map(line => ({
+        variant_id: line.variantId,
+        cantidad: line.cantidad,
+      })),
+    });
+
+    if (error) return { success: false, error: error.message };
+    await refresh();
+    return { success: true, numero: (data as { numero?: string } | null)?.numero };
   };
 
   const updateExitGuideHeader = async (
@@ -257,12 +296,21 @@ export function WarehouseProvider({ children }: { children: ReactNode }) {
     return { success: true };
   };
 
+  const nextGuideNumber = useCallback(
+    async (tipo: 'salida' | 'ventas' | 'entrada'): Promise<string> => {
+      const { data, error } = await supabase.rpc('next_guide_number', { p_tipo: tipo });
+      if (error || typeof data !== 'string') return '';
+      return data;
+    },
+    [],
+  );
+
   const createEntryGuide = async (input: CreateEntryGuideInput): Promise<WarehouseResult> => {
     if (input.lines.length === 0) {
       return { success: false, error: 'No hay mercadería para registrar.' };
     }
 
-    const { error } = await supabase.rpc('create_entry_guide', {
+    const { data, error } = await supabase.rpc('create_entry_guide', {
       p_numero: input.numero,
       p_fecha: input.fecha,
       p_order_id: input.orderId ?? null,
@@ -277,7 +325,7 @@ export function WarehouseProvider({ children }: { children: ReactNode }) {
 
     if (error) return { success: false, error: error.message };
     await refresh();
-    return { success: true };
+    return { success: true, numero: (data as { numero?: string } | null)?.numero };
   };
 
   return (
@@ -292,8 +340,10 @@ export function WarehouseProvider({ children }: { children: ReactNode }) {
         refresh,
         createExitGuide,
         createSalesExitGuide,
+        updateExitGuide,
         updateExitGuideHeader,
         cancelExitGuide,
+        nextGuideNumber,
         createEntryGuide,
       }}
     >

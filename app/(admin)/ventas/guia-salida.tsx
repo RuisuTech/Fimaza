@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -51,14 +51,13 @@ export default function VentasGuiaSalidaScreen() {
     exitGuides,
     exitDetails,
     createSalesExitGuide,
-    updateExitGuideHeader,
+    updateExitGuide,
+    nextGuideNumber,
     cancelExitGuide,
     refresh,
   } = useWarehouse();
 
-  const nextGuide = `GSV-${String(exitGuides.length + 1).padStart(4, '0')}`;
-
-  const [guideNumber, setGuideNumber] = useState(nextGuide);
+  const [guideNumber, setGuideNumber] = useState('');
   const [date, setDate] = useState(today());
   const [motivo, setMotivo] = useState('Venta');
   const [reference, setReference] = useState('');
@@ -71,9 +70,14 @@ export default function VentasGuiaSalidaScreen() {
   const [editingGuideId, setEditingGuideId] = useState<number | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<GuiaSalida | null>(null);
 
+  const loadNextGuide = useCallback(async () => {
+    const next = await nextGuideNumber('ventas');
+    if (next) setGuideNumber(next);
+  }, [nextGuideNumber]);
+
   useEffect(() => {
-    if (!editingGuideId) setGuideNumber(nextGuide);
-  }, [nextGuide, editingGuideId]);
+    void loadNextGuide();
+  }, [loadNextGuide]);
 
   const selectedProduct = products.find(product => String(product.id) === productId);
   const productVariants = variants.filter(variant => variant.id_producto === selectedProduct?.id);
@@ -109,12 +113,13 @@ export default function VentasGuiaSalidaScreen() {
     }
 
     const existing = lines.find(line => line.variantId === selectedVariant.id);
-    const total = (existing?.cantidad ?? 0) + quantity;
-    if (!selectedInventory || total > selectedInventory.stock_actual) {
+    const available = selectedInventory?.stock_actual ?? 0;
+    const maxAdd = editingGuideId ? available : available - (existing?.cantidad ?? 0);
+    if (!selectedInventory || quantity > maxAdd) {
       showAlert(
         'warning',
         'Stock insuficiente',
-        `Disponible: ${selectedInventory?.stock_actual ?? 0}.`,
+        `Disponible para agregar: ${Math.max(maxAdd, 0)}.`,
       );
       return;
     }
@@ -136,7 +141,7 @@ export default function VentasGuiaSalidaScreen() {
 
   const handleClear = () => {
     setEditingGuideId(null);
-    setGuideNumber(nextGuide);
+    setGuideNumber('');
     setDate(today());
     setMotivo('Venta');
     setReference('');
@@ -146,6 +151,7 @@ export default function VentasGuiaSalidaScreen() {
     setVariantId('');
     setQty('1');
     setLines([]);
+    void loadNextGuide();
   };
 
   const handleSave = async () => {
@@ -163,18 +169,28 @@ export default function VentasGuiaSalidaScreen() {
     }
 
     if (editingGuideId) {
-      const result = await updateExitGuideHeader(editingGuideId, {
+      if (lines.length === 0) {
+        showAlert('warning', 'Guía vacía', 'Agrega al menos un producto.');
+        return;
+      }
+
+      const result = await updateExitGuide(editingGuideId, {
         fecha: date,
         motivo,
         referencia: reference.trim(),
         destinatario: destinatario.trim(),
+        lines: lines.map(line => ({
+          variantId: line.variantId,
+          cantidad: line.cantidad,
+        })),
       });
       if (!result.success) {
         showAlert('error', 'No se pudo actualizar', result.error ?? 'Error al guardar.');
         return;
       }
+      const number = result.numero ?? guideNumber;
       handleClear();
-      showAlert('success', 'Cabecera actualizada', 'Los datos de la guía se guardaron.');
+      showAlert('success', 'Guía actualizada', `${number} · ${totalPairs} pares.`);
       return;
     }
 
@@ -200,7 +216,11 @@ export default function VentasGuiaSalidaScreen() {
       return;
     }
 
-    showAlert('success', 'Guía emitida', `${guideNumber} · ${totalPairs} pares.`);
+    showAlert(
+      'success',
+      'Guía emitida',
+      `${result.numero ?? guideNumber} · ${totalPairs} pares.`,
+    );
     handleClear();
   };
 
@@ -215,6 +235,23 @@ export default function VentasGuiaSalidaScreen() {
     setMotivo(guide.motivo);
     setReference(guide.referencia ?? '');
     setDestinatario(guide.destinatario ?? '');
+
+    const detailLines = exitDetails
+      .filter(detail => detail.id_guia === guide.id)
+      .map(detail => {
+        const variant = variants.find(item => item.id === detail.id_variante);
+        const product = products.find(item => item.id === variant?.id_producto);
+        return {
+          id: `edit-${detail.id}`,
+          variantId: detail.id_variante,
+          producto: product?.nombre ?? 'Producto',
+          codigo: variant?.codigo_barras ?? '—',
+          talla:
+            tallas.find(talla => talla.id === variant?.id_talla)?.numero_talla ?? '—',
+          cantidad: detail.cantidad,
+        };
+      });
+    setLines(detailLines);
   };
 
   const handlePrint = async (guide: GuiaSalida) => {
@@ -430,7 +467,7 @@ export default function VentasGuiaSalidaScreen() {
     >
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
         <View style={[S.col70, styles.stack]}>
-          <AdminCard title={editingGuideId ? 'Editar cabecera' : 'Nueva guía de salida'}>
+          <AdminCard title={editingGuideId ? 'Editar guía de salida' : 'Nueva guía de salida'}>
             <View style={S.row}>
               <TextField
                 label="N° de guía"
@@ -492,75 +529,70 @@ export default function VentasGuiaSalidaScreen() {
             </View>
           </AdminCard>
 
-          {!editingGuideId ? (
-            <AdminCard title="Productos que salen">
-              <View style={S.row}>
-                <SelectField
-                  label="Producto"
-                  value={productId}
-                  options={productOptions}
-                  onChange={value => {
-                    setProductId(value);
-                    setVariantId('');
-                  }}
-                  placeholder="Producto"
-                  style={S.fieldWide}
-                />
-                <SelectField
-                  label="Talla"
-                  value={variantId}
-                  options={sizeOptions}
-                  onChange={setVariantId}
-                  placeholder="Talla"
-                  style={S.fieldSmall}
-                />
-                <TextField
-                  label="Cantidad"
-                  value={qty}
-                  onChangeText={setQty}
-                  keyboardType="number-pad"
-                  style={S.fieldSmall}
-                />
-                <AdminButton
-                  label="+ Agregar producto"
-                  icon="add"
-                  onPress={addLine}
-                  style={styles.addButton}
-                />
-              </View>
-              <Text style={S.helpText}>
-                Stock disponible: {selectedInventory?.stock_actual ?? 0}.
-              </Text>
-              <DataTable
-                columns={columns}
-                rows={lines}
-                keyExtractor={line => line.id}
-                minWidth={640}
-                emptyText="Aún no hay productos en la guía."
+          <AdminCard title={editingGuideId ? 'Editar productos' : 'Productos que salen'}>
+            <View style={S.row}>
+              <SelectField
+                label="Producto"
+                value={productId}
+                options={productOptions}
+                onChange={value => {
+                  setProductId(value);
+                  setVariantId('');
+                }}
+                placeholder="Producto"
+                style={S.fieldWide}
               />
-            </AdminCard>
-          ) : (
-            <AdminCard title="Detalle de la guía">
-              <Text style={S.helpText}>
-                La edición solo modifica la cabecera; el detalle y el stock no cambian.
-              </Text>
-            </AdminCard>
-          )}
+              <SelectField
+                label="Talla"
+                value={variantId}
+                options={sizeOptions}
+                onChange={setVariantId}
+                placeholder="Talla"
+                style={S.fieldSmall}
+              />
+              <TextField
+                label="Cantidad"
+                value={qty}
+                onChangeText={setQty}
+                keyboardType="number-pad"
+                style={S.fieldSmall}
+              />
+              <AdminButton
+                label="+ Agregar producto"
+                icon="add"
+                onPress={addLine}
+                style={styles.addButton}
+              />
+            </View>
+            <Text style={S.helpText}>
+              Stock disponible: {selectedInventory?.stock_actual ?? 0}.
+              {editingGuideId
+                ? ' Al guardar, las cantidades ajustan el inventario automáticamente.'
+                : ''}
+            </Text>
+            <DataTable
+              columns={columns}
+              rows={lines}
+              keyExtractor={line => line.id}
+              minWidth={640}
+              emptyText="Aún no hay productos en la guía."
+            />
+          </AdminCard>
         </View>
 
         <View style={S.col30}>
           <AdminCard title="Resumen">
             <View style={S.summaryRow}>
               <Text style={S.summaryLabel}>Líneas</Text>
-              <Text style={S.summaryValue}>{editingGuideId ? '—' : lines.length}</Text>
+              <Text style={S.summaryValue}>{lines.length}</Text>
             </View>
             <View style={S.summaryRow}>
               <Text style={S.summaryLabel}>Pares</Text>
-              <Text style={S.summaryValue}>{editingGuideId ? '—' : totalPairs}</Text>
+              <Text style={S.summaryValue}>{totalPairs}</Text>
             </View>
             <View style={S.divider} />
             <AdminButton
-              label={editingGuideId ? 'Guardar cabecera' : 'Grabar guía de salida'}
+              label={editingGuideId ? 'Guardar cambios' : 'Grabar guía de salida'}
               fullWidth
               onPress={handleSave}
             />

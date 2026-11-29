@@ -11,12 +11,12 @@ Sistema de gestión de inventario, ventas y compras para negocios de calzado. Fu
 
 El sistema está operativo para uso interno/admin con estas vistas:
 
-- Login y recuperación de contraseña.
+- Login y recuperación de contraseña, con cambio forzado al expirar la vigencia configurada.
 - Panel principal.
 - Gestión: Usuarios, Clientes, Productos y Proveedores.
-- Ventas: Carrito con búsqueda, cambio de cantidad, descuento y boleta PDF; guías de salida con cliente/destinatario, impresión y anulación.
+- Ventas: Carrito con búsqueda, cambio de cantidad, descuento y boleta PDF; guías de salida con cliente/destinatario, numeración por secuencia, edición completa del detalle, impresión y anulación.
 - Reportes: Reporte de ventas y exportación CSV.
-- Almacén: Guía de salida, guía de entrada con validación contra la orden, inventario y faltantes.
+- Almacén: Guía de salida, guía de entrada con validación contra la orden, inventario y faltantes; numeración GS-/GE- por secuencia de base de datos.
 - Compras: Pedidos, cotizaciones multilínea, notificación a proveedor, orden de compra (Emitida/Recibida/Anulada) y facturas.
 - Colaboradores: pantalla de “Módulos en preparación”.
 
@@ -112,6 +112,8 @@ Migraciones en `supabase/migrations/`:
 - `sales_discount`: descuento en ventas, precio vigente validado en servidor y stock acumulado por variante.
 - `purchases_block`: cotizaciones editables/multilínea, proveedor activo, órdenes aceptadas, estado Anulada y escritura de compras por módulo.
 - `warehouse_guides`: destinatario en guías, guía de salida de ventas, edición de cabecera, anulación con reposición de stock y validaciones de entrada.
+- `sprint2_finish`: vigencia de contraseña (`password_changed_at`), secuencias de guías y edición completa del detalle de guía de salida con ajuste de stock.
+- `guide_series`: secuencias independientes para GS-, GSV- y GE-.
 
 El esquema SQL Server original queda como referencia en `database/`. El modelo físico equivalente en MySQL 8 para la entrega académica está en `database/mysql_schema.sql` (el runtime usa PostgreSQL/Supabase).
 
@@ -297,13 +299,14 @@ Las tablas de ventas, compras, almacén y auditoría son solo para administrador
 - Redirección por rol: Administrador, Vendedor, Almacenero y Jefe de Ventas.
 - Permisos por módulo (Ventas, Compras, Almacén) aplicados en rutas, RLS y RPCs.
 - Políticas configurables: intentos fallidos máximos, minutos de bloqueo y días de cambio de contraseña.
-- Auditoría en `auditoria_sesion` de login/logout y operaciones de cuentas/políticas.
+- Cambio forzado de contraseña: al superar los días configurados, la sesión se redirige a `/change-password` hasta que el usuario defina una nueva.
+- Auditoría en `auditoria_sesion` de login/logout, cambio de contraseña y operaciones de cuentas/políticas.
 - Recuperación de contraseña con enlace por correo.
 
 ### Edge Functions
 
 - `admin-create-employee`: crea usuario en Auth y perfil.
-- `admin-update-employee`: actualiza email, contraseña y perfil.
+- `admin-update-employee`: actualiza email, contraseña y perfil; al cambiar contraseña actualiza `password_changed_at`.
 - `admin-delete-employee`: elimina usuario de Auth y perfil.
 - `notify-provider`: envía la cotización al correo del proveedor usando Resend.
 

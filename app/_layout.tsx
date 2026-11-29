@@ -18,7 +18,7 @@ import { Colors } from '@/constants/theme';
 import { canAccessAdminSection } from '@/lib/modules';
 
 function RootLayoutNav() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, mustChangePassword } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -35,10 +35,18 @@ function RootLayoutNav() {
     const inCollaboratorGroup = segments[0] === '(collaborator)';
     const inAuthGroup = inAdminGroup || inCollaboratorGroup;
     const inLoginRoute = segments[0] === 'login';
+    const inChangePassword = segments[0] === 'change-password';
+    const home = user?.role === 'admin' ? '/(admin)' : '/(collaborator)';
 
-    if (!user && inAuthGroup) {
+    if (!user && (inAuthGroup || inChangePassword)) {
       router.dismissAll();
       router.replace('/login');
+    } else if (user && mustChangePassword) {
+      if (!inChangePassword) {
+        router.replace('/change-password');
+      }
+    } else if (user && inChangePassword) {
+      router.replace(home);
     } else if (
       user &&
       inAdminGroup &&
@@ -48,10 +56,9 @@ function RootLayoutNav() {
     } else if (user && inCollaboratorGroup && user.role === 'admin') {
       router.replace('/(admin)');
     } else if (user && inLoginRoute) {
-      const route = user.role === 'admin' ? '/(admin)' : '/(collaborator)';
-      router.replace(route);
+      router.replace(home);
     }
-  }, [user, isLoading, segments, router]);
+  }, [user, isLoading, mustChangePassword, segments, router]);
 
   if (isLoading) {
     return (
@@ -67,6 +74,7 @@ function RootLayoutNav() {
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       <Stack.Screen name="reset-password" options={{ headerShown: false }} />
+      <Stack.Screen name="change-password" options={{ headerShown: false }} />
       <Stack.Screen name="(admin)" options={{ headerShown: false }} />
       <Stack.Screen name="(collaborator)" options={{ headerShown: false }} />
     </Stack>

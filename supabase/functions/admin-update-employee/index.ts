@@ -103,6 +103,7 @@ Deno.serve(async req => {
     }
     if (email) profileUpdates.email = email;
     if (modulos) profileUpdates.modulos = modulos;
+    if (password) profileUpdates.password_changed_at = new Date().toISOString();
 
     if (Object.keys(profileUpdates).length > 0) {
       const { error: updateError } = await adminClient

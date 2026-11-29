@@ -13,10 +13,12 @@ import { User, Empleado } from '@/types';
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
+  mustChangePassword: boolean;
   login: (
     identifier: string,
     password: string,
   ) => Promise<{ success: boolean; error?: string; user?: User }>;
+  changePassword: (password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   isAdmin: boolean;
 }
@@ -67,27 +69,39 @@ async function getMyModules(): Promise<string[]> {
   return Array.isArray(data) ? (data as string[]) : [];
 }
 
+async function getPasswordExpired(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('is_password_expired');
+  if (error) return false;
+  return data === true;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   const loadUser = useCallback(async () => {
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
         setUser(null);
+        setMustChangePassword(false);
         return;
       }
       const profile = await getMyProfile();
       if (!profile || !profile.estado) {
         await supabase.auth.signOut();
         setUser(null);
+        setMustChangePassword(false);
         return;
       }
       const modules = await getMyModules();
+      const passwordExpired = await getPasswordExpired();
       setUser({ ...buildSessionUser(profile), modules });
+      setMustChangePassword(passwordExpired);
     } catch {
       setUser(null);
+      setMustChangePassword(false);
     } finally {
       setIsLoading(false);
     }
@@ -187,13 +201,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const sessionUser = buildSessionUser(profile);
     const modules = await getMyModules();
+    const passwordExpired = await getPasswordExpired();
     const nextUser = { ...sessionUser, modules };
     void supabase.rpc('log_audit', {
       p_tipo_accion: 'LOGIN',
       p_detalle: `Inicio de sesión (${nextUser.role})`,
     });
     setUser(nextUser);
+    setMustChangePassword(passwordExpired);
     return { success: true, user: nextUser };
+  };
+
+  const changePassword = async (
+    password: string,
+  ): Promise<{ success: boolean; error?: string }> => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return { success: false, error: error.message };
+
+    const { error: markError } = await supabase.rpc('mark_password_changed');
+    if (markError) return { success: false, error: markError.message };
+
+    setMustChangePassword(false);
+    return { success: true };
   };
 
   const logout = async () => {
@@ -203,6 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     await supabase.auth.signOut();
     setUser(null);
+    setMustChangePassword(false);
   };
 
   return (
@@ -210,7 +240,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isLoading,
+        mustChangePassword,
         login,
+        changePassword,
         logout,
         isAdmin: user?.role === 'admin',
       }}

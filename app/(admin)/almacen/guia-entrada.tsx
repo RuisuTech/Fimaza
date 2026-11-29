@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import AdminPage from '@/components/admin/AdminPage';
@@ -37,13 +37,12 @@ export default function GuiaEntradaScreen() {
   const { alert, showAlert, closeAlert } = useAdminAlert();
   const { user } = useAuth();
   const { orders, orderDetails } = usePurchases();
-  const { entryGuides, createEntryGuide, refresh } = useWarehouse();
+  const { createEntryGuide, nextGuideNumber, refresh } = useWarehouse();
   const { products, variants } = useProducts();
   const { tallas } = useCatalogs();
   const { suppliers } = useSuppliers();
 
-  const nextGuide = `GE-${String(entryGuides.length + 1).padStart(4, '0')}`;
-  const [guide, setGuide] = useState(nextGuide);
+  const [guide, setGuide] = useState('');
   const [date, setDate] = useState(today());
   const [orderQuery, setOrderQuery] = useState('');
   const [orderId, setOrderId] = useState('');
@@ -51,9 +50,14 @@ export default function GuiaEntradaScreen() {
   const [observations, setObservations] = useState('');
   const [lines, setLines] = useState<EntryLine[]>([]);
 
+  const loadNextGuide = useCallback(async () => {
+    const next = await nextGuideNumber('entrada');
+    if (next) setGuide(next);
+  }, [nextGuideNumber]);
+
   useEffect(() => {
-    setGuide(nextGuide);
-  }, [nextGuide]);
+    void loadNextGuide();
+  }, [loadNextGuide]);
 
   const selectedOrder =
     orders.find(order => String(order.id) === orderId) ??
@@ -342,8 +346,9 @@ export default function GuiaEntradaScreen() {
                 showAlert(
                   summary.incomplete > 0 ? 'warning' : 'success',
                   summary.incomplete > 0 ? 'Entrada con diferencias' : 'Entrada registrada',
-                  `${summary.received} de ${summary.expected} pares registrados.`,
+                  `${result.numero ?? guide} · ${summary.received} de ${summary.expected} pares registrados.`,
                 );
+                void loadNextGuide();
               }}
             />
             <AdminButton
@@ -355,6 +360,7 @@ export default function GuiaEntradaScreen() {
                 setOrderId('');
                 setEntryVariantId('');
                 setObservations('');
+                void loadNextGuide();
               }}
             />
             <AdminButton label="Listar" variant="secondary" fullWidth onPress={() => void refresh()} />
