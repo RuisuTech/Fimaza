@@ -59,7 +59,7 @@ test('admin can log in, open users and see role options', async ({ page }) => {
   await expect(page.getByText('Registro de usuarios', { exact: true })).toBeVisible();
   await expect(page.getByText('Contraseña inicial', { exact: true })).toBeVisible();
   await expect(page.getByText('Administrador', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Vendedora', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Vendedor', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Almacenero', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('HOJA · USUARIOS REGISTRADOS', { exact: true })).toBeVisible();
 });
@@ -74,8 +74,8 @@ test('admin can open all operational modules', async ({ page }) => {
     ['/clientes', 'Registro de clientes'],
     ['/productos', 'Registro de productos'],
     ['/proveedores', 'Registro de proveedores'],
-    ['/ventas/carrito', 'Carrito de compras'],
-    ['/almacen/inventario', 'Generar inventario'],
+    ['/ventas/carrito', 'Carrito de ventas'],
+    ['/almacen/inventario', 'Inventario'],
     ['/compras/pedidos', 'Pedidos de compra'],
   ] as const;
 

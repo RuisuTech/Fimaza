@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ADMIN } from '@/constants/adminTheme';
-import { BorderRadius, FontSize, FontWeight } from '@/constants/theme';
+import { BorderRadius, FontSize, FontWeight, TouchTarget } from '@/constants/theme';
 
 export interface ModuleTab {
   label: string;
@@ -13,9 +13,23 @@ export interface ModuleTab {
 
 export default function ModuleTabs({ items }: { items: ModuleTab[] }) {
   const router = useRouter();
+  const scrollRef = useRef<ScrollView>(null);
+  const positions = useRef<Record<string, { x: number; width: number }>>({});
+  const activeRoute = items.find(item => item.active)?.route;
+
+  useEffect(() => {
+    if (!activeRoute) return;
+    const position = positions.current[activeRoute];
+    if (!position) return;
+    scrollRef.current?.scrollTo({
+      x: Math.max(0, position.x - 16),
+      animated: true,
+    });
+  }, [activeRoute]);
 
   return (
     <ScrollView
+      ref={scrollRef}
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.scroll}
@@ -31,11 +45,23 @@ export default function ModuleTabs({ items }: { items: ModuleTab[] }) {
               Haptics.selectionAsync();
               router.replace(item.route as any);
             }}
+            onLayout={event => {
+              positions.current[item.route] = {
+                x: event.nativeEvent.layout.x,
+                width: event.nativeEvent.layout.width,
+              };
+              if (item.active) {
+                scrollRef.current?.scrollTo({
+                  x: Math.max(0, event.nativeEvent.layout.x - 16),
+                  animated: false,
+                });
+              }
+            }}
             activeOpacity={0.8}
             accessibilityRole="button"
             accessibilityLabel={item.label}
             accessibilityState={{ selected: item.active }}
-            hitSlop={4}
+            hitSlop={6}
           >
             <Text style={[styles.label, item.active && styles.labelActive]}>{item.label}</Text>
           </TouchableOpacity>
@@ -64,8 +90,10 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   tab: {
+    minHeight: TouchTarget.minimum,
+    justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: BorderRadius.sm - 2,
     cursor: 'pointer',
   },

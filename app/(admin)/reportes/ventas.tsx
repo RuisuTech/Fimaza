@@ -23,20 +23,46 @@ interface ReportRow {
   importe: number;
 }
 
-const parseDate = (value: string) => {
-  const [day, month, year] = value.split('/').map(Number);
-  if (!day || !month || !year) return null;
-  return new Date(year, month - 1, day, 23, 59, 59);
+const parseDate = (value: string, endOfDay = false) => {
+  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const date = new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    endOfDay ? 23 : 0,
+    endOfDay ? 59 : 0,
+    endOfDay ? 59 : 0,
+  );
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const formatInputDate = (date: Date) => {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${date.getFullYear()}`;
+};
+
+const startOfCurrentMonth = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+};
+
+const localDayKey = (date: Date) => {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 };
 
 export default function ReporteVentasScreen() {
   const { isDesktop, isMobile } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
-  const { sales, saleDetails } = useSales();
+  const { sales, saleDetails, isLoading } = useSales();
   const { products, variants } = useProducts();
   const { employees } = useUsers();
-  const [from, setFrom] = useState('01/11/2026');
-  const [to, setTo] = useState('16/11/2026');
+  const [from, setFrom] = useState(formatInputDate(startOfCurrentMonth()));
+  const [to, setTo] = useState(formatInputDate(new Date()));
   const [product, setProduct] = useState<string>('');
   const [seller, setSeller] = useState<string>('');
 
@@ -54,10 +80,24 @@ export default function ReporteVentasScreen() {
 
   const report = useMemo(() => {
     const start = parseDate(from);
-    const end = parseDate(to);
+    const end = parseDate(to, true);
+    const rangeValid = Boolean(start && end && start <= end);
+    if (!start || !end || !rangeValid) {
+      return {
+        rangeValid: false,
+        total: 0,
+        boletas: 0,
+        pairs: 0,
+        ticket: 0,
+        rows: [] as ReportRow[],
+        bars: [] as { label: string; value: number }[],
+      };
+    }
+
     const salesById = new Map(sales.map(sale => [sale.id, sale]));
     const matchedSales = new Set<number>();
     const rowsMap = new Map<string, ReportRow>();
+    const daily = new Map<string, number>();
     let total = 0;
     let pairs = 0;
 
@@ -66,16 +106,18 @@ export default function ReporteVentasScreen() {
       if (!sale) continue;
       if (seller && String(sale.id_empleado) !== seller) continue;
       const saleDate = new Date(sale.fecha);
-      if (start && saleDate < new Date(from.split('/').reverse().join('-') + 'T00:00:00')) continue;
-      if (end && saleDate > end) continue;
+      if (saleDate < start || saleDate > end) continue;
 
       const variant = variants.find(item => item.id === detail.id_variante);
       const productItem = products.find(item => item.id === variant?.id_producto);
       if (!productItem) continue;
       if (product && String(productItem.id) !== product) continue;
 
+      const factor = sale.subtotal > 0 ? Number(sale.total) / Number(sale.subtotal) : 1;
+      const importe = Number(detail.subtotal) * factor;
+
       matchedSales.add(sale.id);
-      total += detail.subtotal * 1.18;
+      total += importe;
       pairs += detail.cantidad;
       const current = rowsMap.get(productItem.nombre) ?? {
         producto: productItem.nombre,
@@ -83,36 +125,43 @@ export default function ReporteVentasScreen() {
         importe: 0,
       };
       current.pares += detail.cantidad;
-      current.importe += detail.subtotal;
+      current.importe += importe;
       rowsMap.set(productItem.nombre, current);
+
+      const key = localDayKey(saleDate);
+      daily.set(key, (daily.get(key) ?? 0) + importe);
     }
 
-    const bars = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
-      date.setDate(date.getDate() - (6 - index));
-      date.setHours(0, 0, 0, 0);
-      const next = new Date(date);
-      next.setDate(next.getDate() + 1);
-      const value = saleDetails.reduce((sum, detail) => {
-        const sale = salesById.get(detail.id_venta);
-        if (!sale) return sum;
-        if (seller && String(sale.id_empleado) !== seller) return sum;
-        if (product) {
-          const variant = variants.find(item => item.id === detail.id_variante);
-          const productItem = products.find(item => item.id === variant?.id_producto);
-          if (!productItem || String(productItem.id) !== product) return sum;
-        }
-        const saleDate = new Date(sale.fecha);
-        if (saleDate < date || saleDate >= next) return sum;
-        return sum + detail.subtotal * 1.18;
-      }, 0);
+    const dayMs = 24 * 60 * 60 * 1000;
+    const firstDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    const totalDays = Math.max(1, Math.floor((lastDay.getTime() - firstDay.getTime()) / dayMs) + 1);
+    const bucketCount = Math.min(12, totalDays);
+    const bucketSize = Math.ceil(totalDays / bucketCount);
+
+    const bars = Array.from({ length: bucketCount }, (_, index) => {
+      const bucketStart = new Date(firstDay);
+      bucketStart.setDate(firstDay.getDate() + index * bucketSize);
+      const bucketEnd = new Date(bucketStart);
+      bucketEnd.setDate(bucketStart.getDate() + bucketSize);
+
+      let value = 0;
+      for (const [key, amount] of daily) {
+        const [year, month, day] = key.split('-').map(Number);
+        const date = new Date(year, month - 1, day, 12);
+        if (date >= bucketStart && date < bucketEnd) value += amount;
+      }
+
       return {
-        label: ['D', 'L', 'M', 'M', 'J', 'V', 'S'][date.getDay()],
+        label: `${String(bucketStart.getDate()).padStart(2, '0')}/${String(
+          bucketStart.getMonth() + 1,
+        ).padStart(2, '0')}`,
         value,
       };
     });
 
     return {
+      rangeValid: true,
       total,
       boletas: matchedSales.size,
       pairs,
@@ -180,8 +229,15 @@ export default function ReporteVentasScreen() {
               style={S.field}
             />
             <AdminButton
-              label="Generar reporte"
-              onPress={() => showAlert('success', 'Reporte generado', 'Indicadores actualizados.')}
+              label="Limpiar filtros"
+              variant="secondary"
+              icon="refresh-outline"
+              onPress={() => {
+                setFrom(formatInputDate(startOfCurrentMonth()));
+                setTo(formatInputDate(new Date()));
+                setProduct('');
+                setSeller('');
+              }}
             />
             <AdminButton
               label="Exportar"
@@ -207,6 +263,11 @@ export default function ReporteVentasScreen() {
               }}
             />
           </View>
+          <Text style={[styles.rangeHint, !report.rangeValid && styles.rangeError]}>
+            {report.rangeValid
+              ? 'El reporte se actualiza automáticamente con los filtros seleccionados.'
+              : 'Usa el formato DD/MM/AAAA y asegúrate de que “Desde” sea anterior a “Hasta”.'}
+          </Text>
         </AdminCard>
 
         <View style={S.kpiGrid}>
@@ -224,6 +285,7 @@ export default function ReporteVentasScreen() {
               <DataTable
                 columns={columns}
                 rows={report.rows}
+                loading={isLoading}
                 keyExtractor={row => row.producto}
                 minWidth={420}
                 emptyText="Sin ventas en el periodo."
@@ -232,22 +294,26 @@ export default function ReporteVentasScreen() {
           </View>
 
           <View style={S.col50}>
-            <AdminCard title="Ventas por día">
-              <View style={styles.chart}>
-                {report.bars.map((bar, index) => (
-                  <View key={`${bar.label}-${index}`} style={styles.barItem}>
-                    <View style={styles.barTrack}>
-                      <View
-                        style={[
-                          styles.bar,
-                          { height: Math.max(4, (bar.value / maxBar) * 130) },
-                        ]}
-                      />
+            <AdminCard title="Ventas por día del periodo">
+              {report.bars.length === 0 ? (
+                <Text style={styles.chartEmpty}>Corrige el periodo para ver el gráfico.</Text>
+              ) : (
+                <View style={styles.chart}>
+                  {report.bars.map((bar, index) => (
+                    <View key={`${bar.label}-${index}`} style={styles.barItem}>
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.bar,
+                            { height: Math.max(4, (bar.value / maxBar) * 130) },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.barLabel}>{bar.label}</Text>
                     </View>
-                    <Text style={styles.barLabel}>{bar.label}</Text>
-                  </View>
-                ))}
-              </View>
+                  ))}
+                </View>
+              )}
             </AdminCard>
           </View>
         </View>
@@ -267,6 +333,21 @@ export default function ReporteVentasScreen() {
 const styles = StyleSheet.create({
   kpiValueMobile: {
     fontSize: 22,
+  },
+  rangeHint: {
+    color: ADMIN.textMuted,
+    fontSize: FontSize.xs,
+    marginTop: 10,
+    lineHeight: 17,
+  },
+  rangeError: {
+    color: '#b91c1c',
+  },
+  chartEmpty: {
+    color: ADMIN.textMuted,
+    fontSize: FontSize.sm,
+    paddingVertical: 40,
+    textAlign: 'center',
   },
   chart: {
     flexDirection: 'row',

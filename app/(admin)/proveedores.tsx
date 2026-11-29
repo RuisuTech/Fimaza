@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,7 +72,8 @@ const STATUS_OPTIONS = [
 const getInitial = (name: string) => name.trim().charAt(0).toUpperCase() || 'P';
 
 export default function ProveedoresScreen() {
-  const { suppliers, addSupplier, updateSupplier, toggleSupplierStatus } = useSuppliers();
+  const { suppliers, isLoading, addSupplier, updateSupplier, toggleSupplierStatus } =
+    useSuppliers();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -422,7 +424,12 @@ export default function ProveedoresScreen() {
                         </Text>
                       </View>
 
-                      {filteredSuppliers.length === 0 ? (
+                      {isLoading ? (
+                        <View style={styles.emptyRow}>
+                          <ActivityIndicator size="small" color={ADMIN.active} />
+                          <Text style={styles.emptyText}>Cargando proveedores…</Text>
+                        </View>
+                      ) : filteredSuppliers.length === 0 ? (
                         <View style={styles.emptyRow}>
                           <Text style={styles.emptyText}>
                             {search.trim()
@@ -827,7 +834,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   editButton: {
-    minHeight: 30,
+    minHeight: 36,
     justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,
@@ -843,7 +850,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   toggleButton: {
-    minHeight: 30,
+    minHeight: 36,
     justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,

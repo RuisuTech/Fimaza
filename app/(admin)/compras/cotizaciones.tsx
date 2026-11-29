@@ -43,7 +43,7 @@ const defaultValidUntil = () =>
 export default function CotizacionesScreen() {
   const router = useRouter();
   const { isDesktop } = useAdminLayout();
-  const { alert, showAlert, closeAlert } = useAdminAlert();
+  const { alert, showAlert, showConfirm, closeAlert, confirmAlert } = useAdminAlert();
   const { suppliers } = useSuppliers();
   const { products, variants } = useProducts();
   const { tallas } = useCatalogs();
@@ -51,6 +51,7 @@ export default function CotizacionesScreen() {
     quotes,
     quoteDetails,
     orders,
+    isLoading,
     createQuote,
     updateQuote,
     deleteQuote,
@@ -334,14 +335,25 @@ export default function CotizacionesScreen() {
                 label="Aceptar"
                 variant="dark"
                 size="sm"
-                onPress={async () => {
-                  const result = await updateQuoteStatus(row.id, 'Aceptada');
-                  if (!result.success) {
-                    showAlert('error', 'No se pudo aceptar', result.error ?? 'Error al guardar.');
-                    return;
-                  }
-                  showAlert('success', 'Cotización aceptada', `${row.numero} fue aceptada.`);
-                }}
+                onPress={() =>
+                  showConfirm({
+                    title: 'Aceptar cotización',
+                    message: `Se aceptará ${row.numero} por S/ ${row.total.toFixed(2)}.`,
+                    confirmText: 'Aceptar',
+                    onConfirm: async () => {
+                      const result = await updateQuoteStatus(row.id, 'Aceptada');
+                      if (!result.success) {
+                        showAlert(
+                          'error',
+                          'No se pudo aceptar',
+                          result.error ?? 'Error al guardar.',
+                        );
+                        return;
+                      }
+                      showAlert('success', 'Cotización aceptada', `${row.numero} fue aceptada.`);
+                    },
+                  })
+                }
               />
             ) : null}
             {row.estado === 'Aceptada' && !hasOrder ? (
@@ -369,14 +381,25 @@ export default function CotizacionesScreen() {
                 label="Rechazar"
                 variant="danger"
                 size="sm"
-                onPress={async () => {
-                  const result = await updateQuoteStatus(row.id, 'Rechazada');
-                  if (!result.success) {
-                    showAlert('error', 'No se pudo rechazar', result.error ?? 'Error al guardar.');
-                    return;
-                  }
-                  showAlert('success', 'Cotización rechazada', `${row.numero} fue rechazada.`);
-                }}
+                onPress={() =>
+                  showConfirm({
+                    title: 'Rechazar cotización',
+                    message: `Se rechazará ${row.numero}. Podrás eliminarla después.`,
+                    confirmText: 'Rechazar',
+                    onConfirm: async () => {
+                      const result = await updateQuoteStatus(row.id, 'Rechazada');
+                      if (!result.success) {
+                        showAlert(
+                          'error',
+                          'No se pudo rechazar',
+                          result.error ?? 'Error al guardar.',
+                        );
+                        return;
+                      }
+                      showAlert('success', 'Cotización rechazada', `${row.numero} fue rechazada.`);
+                    },
+                  })
+                }
               />
             ) : null}
             {row.estado === 'Pendiente' || row.estado === 'Rechazada' ? (
@@ -499,10 +522,9 @@ export default function CotizacionesScreen() {
                 onPress={handleSave}
               />
               <AdminButton label="Nuevo" variant="secondary" onPress={handleClear} />
-              <AdminButton label="Cancelar" variant="secondary" onPress={handleClear} />
-              <AdminButton label="Listar" variant="secondary" onPress={() => void refresh()} />
+              <AdminButton label="Actualizar" variant="secondary" onPress={() => void refresh()} />
               <AdminButton
-                label="Retornar"
+                label="Volver"
                 variant="secondary"
                 onPress={() => router.back()}
               />
@@ -515,6 +537,7 @@ export default function CotizacionesScreen() {
             <DataTable
               columns={columns}
               rows={quotes}
+              loading={isLoading}
               keyExtractor={row => row.numero}
               minWidth={1040}
             />
@@ -527,6 +550,9 @@ export default function CotizacionesScreen() {
         type={alert.type}
         title={alert.title}
         message={alert.message}
+        showCancel={alert.showCancel}
+        confirmText={alert.confirmText}
+        onConfirm={confirmAlert}
         onClose={closeAlert}
       />
 

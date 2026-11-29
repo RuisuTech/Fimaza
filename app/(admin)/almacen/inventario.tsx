@@ -29,14 +29,41 @@ interface InventoryRow {
 
 const FREQUENCIES = ['Diario', 'Semanal', 'Quincenal', 'Mensual', 'Anual'];
 
+const formatDate = (date: Date) => {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
+const rangeForFrequency = (frequency: string): [string, string] => {
+  const today = new Date();
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const start = new Date(end);
+
+  if (frequency === 'Diario') {
+    return [formatDate(end), formatDate(end)];
+  }
+  if (frequency === 'Semanal') {
+    start.setDate(end.getDate() - 6);
+  } else if (frequency === 'Quincenal') {
+    start.setDate(end.getDate() - 14);
+  } else if (frequency === 'Anual') {
+    start.setMonth(0, 1);
+  } else {
+    start.setDate(1);
+  }
+
+  return [formatDate(start), formatDate(end)];
+};
+
 export default function InventarioScreen() {
   const { alert, showAlert, closeAlert } = useAdminAlert();
-  const { inventory, variants, products } = useProducts();
+  const { inventory, variants, products, isLoading } = useProducts();
   const { tallas } = useCatalogs();
   const { movements } = useWarehouse();
   const [frequency, setFrequency] = useState('Mensual');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState(rangeForFrequency('Mensual')[0]);
+  const [to, setTo] = useState(rangeForFrequency('Mensual')[1]);
 
   const rows = useMemo<InventoryRow[]>(() => {
     const start = from ? new Date(`${from}T00:00:00`) : null;
@@ -136,7 +163,7 @@ export default function InventarioScreen() {
   return (
     <AdminPage
       active="Almacén"
-      title="Generar inventario"
+      title="Inventario"
       subtitle="Consulta movimientos y stock final por periodo."
       tabs={almacenTabs('inventario')}
     >
@@ -153,7 +180,12 @@ export default function InventarioScreen() {
                   <TouchableOpacity
                     key={item}
                     style={[S.segment, frequency === item && S.segmentActive]}
-                    onPress={() => setFrequency(item)}
+                    onPress={() => {
+                      setFrequency(item);
+                      const [start, end] = rangeForFrequency(item);
+                      setFrom(start);
+                      setTo(end);
+                    }}
                     activeOpacity={0.8}
                     accessibilityRole="button"
                     accessibilityLabel={item}
@@ -182,8 +214,15 @@ export default function InventarioScreen() {
                 style={S.field}
               />
               <AdminButton
-                label="Generar"
-                onPress={() => showAlert('success', 'Inventario generado', `${rows.length} variantes.`)}
+                label="Limpiar"
+                variant="secondary"
+                icon="refresh-outline"
+                onPress={() => {
+                  setFrequency('Mensual');
+                  const [start, end] = rangeForFrequency('Mensual');
+                  setFrom(start);
+                  setTo(end);
+                }}
               />
               <AdminButton
                 label="Exportar"
@@ -234,6 +273,9 @@ export default function InventarioScreen() {
             rows={rows}
             keyExtractor={row => `${row.producto}-${row.talla}`}
             minWidth={760}
+            loading={isLoading}
+            emptyText="Sin inventario en el periodo"
+            emptyHint="Ajusta las fechas o selecciona otra frecuencia para ver movimientos."
           />
         </AdminCard>
       </View>

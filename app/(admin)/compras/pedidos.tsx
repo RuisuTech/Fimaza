@@ -51,6 +51,7 @@ export default function PedidosCompraScreen() {
   const {
     purchaseOrders,
     purchaseOrderDetails,
+    isLoading,
     createPurchaseOrder,
     createQuote,
     updatePurchaseOrderStatus,
@@ -320,7 +321,7 @@ export default function PedidosCompraScreen() {
                 <Text style={styles.pendingTitle}>Líneas agregadas ({lines.length})</Text>
                 {lines.map(line => (
                   <View key={line.id} style={styles.pendingRow}>
-                    <Text style={S.text}>
+                    <Text style={[S.text, styles.pendingText]}>
                       {line.producto} · T{line.talla} · {line.cantidad} × S/{' '}
                       {line.precio.toFixed(2)}
                     </Text>
@@ -388,12 +389,17 @@ export default function PedidosCompraScreen() {
                 variant="secondary"
                 onPress={() => {
                   setProvider('');
+                  setProductId('');
+                  setVariantId('');
+                  setQty('1');
+                  setUnitPrice('');
+                  setRequiredDate(defaultRequiredDate());
                   setLines([]);
                 }}
               />
-              <AdminButton label="Listar" variant="secondary" onPress={() => void refresh()} />
+              <AdminButton label="Actualizar" variant="secondary" onPress={() => void refresh()} />
               <AdminButton
-                label="Retornar"
+                label="Volver"
                 variant="secondary"
                 onPress={() => router.back()}
               />
@@ -406,6 +412,7 @@ export default function PedidosCompraScreen() {
             <DataTable
               columns={columns}
               rows={purchaseOrders}
+              loading={isLoading}
               keyExtractor={row => row.numero}
               minWidth={860}
             />
@@ -449,5 +456,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    flexWrap: 'wrap',
+  },
+  pendingText: {
+    flexShrink: 1,
+    minWidth: 0,
   },
 });

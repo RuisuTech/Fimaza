@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@/context/AuthContext';
 import { isStrongPassword, PASSWORD_POLICY_MESSAGE } from '@/lib/password';
@@ -69,6 +70,14 @@ export default function ChangePasswordScreen() {
     router.replace('/login');
   };
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace(user?.role === 'admin' ? '/(admin)' : '/(collaborator)');
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.root}
@@ -90,6 +99,19 @@ export default function ChangePasswordScreen() {
               ? 'Tu contraseña expiró por la política de seguridad. Define una nueva para continuar.'
               : 'Actualiza la contraseña de tu cuenta.'}
           </Text>
+
+          {!mustChangePassword ? (
+            <TouchableOpacity
+              style={styles.backLink}
+              onPress={handleBack}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Volver al inicio"
+            >
+              <Ionicons name="arrow-back" size={16} color={ADMIN.active} />
+              <Text style={styles.backText}>Volver</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <View style={styles.field}>
             <Text style={styles.label}>Nueva contraseña</Text>
@@ -217,6 +239,20 @@ const styles = StyleSheet.create({
   },
   field: {
     marginBottom: Spacing.lg,
+  },
+  backLink: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: -Spacing.sm,
+    marginBottom: Spacing.lg,
+    minHeight: 44,
+  },
+  backText: {
+    color: ADMIN.active,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
   },
   label: {
     color: ADMIN.text,

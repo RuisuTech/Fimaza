@@ -46,7 +46,7 @@ export default function AdminButton({
         {
           backgroundColor: tone.background,
           borderColor: tone.border,
-          height: isSmall ? 38 : 44,
+          height: isSmall ? 40 : 44,
           paddingHorizontal: isSmall ? 12 : 14,
         },
         fullWidth && styles.fullWidth,
@@ -59,7 +59,7 @@ export default function AdminButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      hitSlop={6}
+      hitSlop={8}
     >
       {icon ? <Ionicons name={icon} size={isSmall ? 15 : 17} color={tone.text} /> : null}
       <Text

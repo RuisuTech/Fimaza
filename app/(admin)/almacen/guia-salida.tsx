@@ -247,7 +247,7 @@ export default function GuiaSalidaScreen() {
               La guía descuenta stock cuando se emite. Revisa las tallas antes de confirmar.
             </Text>
             <AdminButton
-              label="Grabar guía de salida"
+              label="Guardar guía de salida"
               icon="arrow-up-circle-outline"
               fullWidth
               onPress={async () => {
@@ -293,14 +293,19 @@ export default function GuiaSalidaScreen() {
               variant="secondary"
               fullWidth
               onPress={() => {
-                setLines([]);
+                setDate(new Date().toISOString().slice(0, 10));
+                setReason('Venta');
                 setReference('');
+                setProductId('');
+                setVariantId('');
+                setQty('1');
+                setLines([]);
                 void loadNextGuide();
               }}
             />
-            <AdminButton label="Listar" variant="secondary" fullWidth onPress={() => void refresh()} />
+            <AdminButton label="Actualizar" variant="secondary" fullWidth onPress={() => void refresh()} />
             <AdminButton
-              label="Retornar"
+              label="Volver"
               variant="secondary"
               fullWidth
               onPress={() => router.back()}

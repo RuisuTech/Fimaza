@@ -54,6 +54,7 @@ export default function VentasGuiaSalidaScreen() {
     updateExitGuide,
     nextGuideNumber,
     cancelExitGuide,
+    isLoading,
     refresh,
   } = useWarehouse();
 
@@ -447,7 +448,7 @@ export default function VentasGuiaSalidaScreen() {
           ) : null}
           {row.estado === 'Emitida' ? (
             <AdminButton
-              label="Eliminar"
+              label="Anular"
               variant="danger"
               size="sm"
               onPress={() => setConfirmCancel(row)}
@@ -592,7 +593,7 @@ export default function VentasGuiaSalidaScreen() {
             </View>
             <View style={S.divider} />
             <AdminButton
-              label={editingGuideId ? 'Guardar cambios' : 'Grabar guía de salida'}
+              label={editingGuideId ? 'Guardar cambios' : 'Guardar guía de salida'}
               fullWidth
               onPress={handleSave}
             />
@@ -602,15 +603,9 @@ export default function VentasGuiaSalidaScreen() {
               fullWidth
               onPress={handleClear}
             />
-            <AdminButton label="Listar" variant="secondary" fullWidth onPress={() => void refresh()} />
+            <AdminButton label="Actualizar" variant="secondary" fullWidth onPress={() => void refresh()} />
             <AdminButton
-              label="Cancelar"
-              variant="secondary"
-              fullWidth
-              onPress={handleClear}
-            />
-            <AdminButton
-              label="Retornar"
+              label="Volver"
               variant="secondary"
               fullWidth
               onPress={() => router.back()}
@@ -623,6 +618,7 @@ export default function VentasGuiaSalidaScreen() {
         <DataTable
           columns={historyColumns}
           rows={exitGuides}
+          loading={isLoading}
           keyExtractor={row => row.numero}
           minWidth={1000}
         />

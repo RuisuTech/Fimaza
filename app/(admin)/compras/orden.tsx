@@ -36,8 +36,8 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 
 export default function OrdenCompraScreen() {
   const { isDesktop } = useAdminLayout();
-  const { alert, showAlert, closeAlert } = useAdminAlert();
-  const { quotes, quoteDetails, orders, createOrderFromQuote, updateOrderStatus } =
+  const { alert, showAlert, showConfirm, closeAlert, confirmAlert } = useAdminAlert();
+  const { quotes, quoteDetails, orders, isLoading, createOrderFromQuote, updateOrderStatus } =
     usePurchases();
   const { suppliers } = useSuppliers();
   const { products, variants } = useProducts();
@@ -254,14 +254,21 @@ export default function OrdenCompraScreen() {
             label="Anular"
             variant="danger"
             size="sm"
-            onPress={async () => {
-              const result = await updateOrderStatus(row.id, 'Anulada');
-              if (!result.success) {
-                showAlert('error', 'No se pudo anular', result.error ?? 'Error al guardar.');
-                return;
-              }
-              showAlert('success', 'Orden anulada', `${row.numero} fue anulada.`);
-            }}
+            onPress={() =>
+              showConfirm({
+                title: 'Anular orden',
+                message: `Se anulará la orden ${row.numero}. Esta acción no se puede deshacer.`,
+                confirmText: 'Anular',
+                onConfirm: async () => {
+                  const result = await updateOrderStatus(row.id, 'Anulada');
+                  if (!result.success) {
+                    showAlert('error', 'No se pudo anular', result.error ?? 'Error al guardar.');
+                    return;
+                  }
+                  showAlert('success', 'Orden anulada', `${row.numero} fue anulada.`);
+                },
+              })
+            }
           />
         ) : (
           <Text style={S.textMuted}>—</Text>
@@ -307,6 +314,7 @@ export default function OrdenCompraScreen() {
             <DataTable
               columns={detailColumns}
               rows={rows}
+              loading={isLoading}
               keyExtractor={row => `${row.producto}-${row.talla}`}
               minWidth={560}
               emptyText="Selecciona una cotización con detalle."
@@ -317,6 +325,7 @@ export default function OrdenCompraScreen() {
             <DataTable
               columns={historyColumns}
               rows={orders}
+              loading={isLoading}
               keyExtractor={row => row.numero}
               minWidth={560}
             />
@@ -375,6 +384,9 @@ export default function OrdenCompraScreen() {
         type={alert.type}
         title={alert.title}
         message={alert.message}
+        showCancel={alert.showCancel}
+        confirmText={alert.confirmText}
+        onConfirm={confirmAlert}
         onClose={closeAlert}
       />
     </AdminPage>

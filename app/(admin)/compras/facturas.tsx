@@ -28,14 +28,18 @@ const styles = StyleSheet.create({
 
 export default function FacturasCompraScreen() {
   const { isDesktop } = useAdminLayout();
-  const { alert, showAlert, closeAlert } = useAdminAlert();
-  const { orders, invoices, createInvoice, updateInvoiceStatus } = usePurchases();
+  const { alert, showAlert, showConfirm, closeAlert, confirmAlert } = useAdminAlert();
+  const { orders, invoices, isLoading, createInvoice, updateInvoiceStatus } = usePurchases();
   const { suppliers } = useSuppliers();
   const [serie, setSerie] = useState('F001');
   const [number, setNumber] = useState('000046');
   const [orderId, setOrderId] = useState('');
   const [emission, setEmission] = useState(new Date().toISOString().slice(0, 10));
-  const [dueDate, setDueDate] = useState('2026-11-30');
+  const [dueDate, setDueDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 30);
+    return date.toISOString().slice(0, 10);
+  });
   const [amount, setAmount] = useState('0.00');
   const [paymentStatus, setPaymentStatus] = useState('Pendiente');
 
@@ -128,18 +132,27 @@ export default function FacturasCompraScreen() {
               <AdminButton
                 label="Pagar"
                 size="sm"
-                onPress={async () => {
-                  const result = await updateInvoiceStatus(row.id, 'Pagada');
-                  if (!result.success) {
-                    showAlert('error', 'No se pudo pagar', result.error ?? 'Error al guardar.');
-                    return;
-                  }
-                  showAlert(
-                    'success',
-                    'Factura pagada',
-                    `${row.serie}-${row.numero} quedó pagada.`,
-                  );
-                }}
+                onPress={() =>
+                  showConfirm({
+                    title: 'Pagar factura',
+                    message: `Se marcará ${row.serie}-${row.numero} como pagada por S/ ${row.monto.toFixed(
+                      2,
+                    )}.`,
+                    confirmText: 'Pagar',
+                    onConfirm: async () => {
+                      const result = await updateInvoiceStatus(row.id, 'Pagada');
+                      if (!result.success) {
+                        showAlert('error', 'No se pudo pagar', result.error ?? 'Error al guardar.');
+                        return;
+                      }
+                      showAlert(
+                        'success',
+                        'Factura pagada',
+                        `${row.serie}-${row.numero} quedó pagada.`,
+                      );
+                    },
+                  })
+                }
               />
             ) : null}
           </View>
@@ -257,6 +270,7 @@ export default function FacturasCompraScreen() {
                 variant="secondary"
                 style={S.actionFlex}
                 onPress={() => {
+                  setOrderId('');
                   setAmount('0.00');
                   setPaymentStatus('Pendiente');
                 }}
@@ -270,6 +284,7 @@ export default function FacturasCompraScreen() {
             <DataTable
               columns={columns}
               rows={invoices}
+              loading={isLoading}
               keyExtractor={row => `${row.serie}-${row.numero}`}
               minWidth={880}
             />
@@ -282,6 +297,9 @@ export default function FacturasCompraScreen() {
         type={alert.type}
         title={alert.title}
         message={alert.message}
+        showCancel={alert.showCancel}
+        confirmText={alert.confirmText}
+        onConfirm={confirmAlert}
         onClose={closeAlert}
       />
     </AdminPage>

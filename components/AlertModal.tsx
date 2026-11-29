@@ -42,7 +42,13 @@ export default function AlertModal({
   const config = CONFIG[type];
 
   const handleConfirm = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    Haptics.notificationAsync(
+      type === 'success'
+        ? Haptics.NotificationFeedbackType.Success
+        : type === 'error'
+          ? Haptics.NotificationFeedbackType.Error
+          : Haptics.NotificationFeedbackType.Warning,
+    );
     (onConfirm || onClose)();
   };
 

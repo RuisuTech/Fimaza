@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
+  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -168,7 +169,7 @@ function SelectField<T extends string | number | boolean>({
 }
 
 export default function ClientesScreen() {
-  const { clients, addClient, updateClient, toggleClientStatus, deleteClient } = useClients();
+  const { clients, isLoading, addClient, updateClient, toggleClientStatus, deleteClient } = useClients();
   const { user } = useAuth();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -178,6 +179,7 @@ export default function ClientesScreen() {
 
   const [form, setForm] = useState<FormData>(EMPTY_FORM);
   const [editingClient, setEditingClient] = useState<Cliente | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Cliente | null>(null);
   const [search, setSearch] = useState('');
   const [alertState, setAlertState] = useState<{
     visible: boolean;
@@ -570,10 +572,10 @@ export default function ClientesScreen() {
                       onPress={handleSave}
                       activeOpacity={0.85}
                       accessibilityRole="button"
-                      accessibilityLabel={editingClient ? 'Grabar cambios' : 'Grabar cliente'}
+                      accessibilityLabel={editingClient ? 'Guardar cambios' : 'Guardar cliente'}
                     >
                       <Text style={styles.saveButtonText}>
-                        {editingClient ? 'Grabar cambios' : 'Grabar cliente'}
+                        {editingClient ? 'Guardar cambios' : 'Guardar cliente'}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -590,7 +592,7 @@ export default function ClientesScreen() {
                       onPress={() => router.back()}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel="Retornar"
+                      accessibilityLabel="Volver"
                     >
                       <Text style={styles.clearButtonText}>RETORNAR</Text>
                     </TouchableOpacity>
@@ -625,9 +627,9 @@ export default function ClientesScreen() {
                         onPress={() => setSearch('')}
                         activeOpacity={0.8}
                         accessibilityRole="button"
-                        accessibilityLabel="Listar todos los clientes"
+                        accessibilityLabel="Ver todos los clientes"
                       >
-                        <Text style={styles.listButtonText}>Listar</Text>
+                        <Text style={styles.listButtonText}>Ver todos</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -649,7 +651,12 @@ export default function ClientesScreen() {
                         </Text>
                       </View>
 
-                      {filteredClients.length === 0 ? (
+                      {isLoading ? (
+                        <View style={styles.emptyRow}>
+                          <ActivityIndicator size="small" color={ADMIN.active} />
+                          <Text style={styles.emptyText}>Cargando clientes…</Text>
+                        </View>
+                      ) : filteredClients.length === 0 ? (
                         <View style={styles.emptyRow}>
                           <Text style={styles.emptyText}>
                             {search.trim()
@@ -770,7 +777,7 @@ export default function ClientesScreen() {
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                   style={[styles.editButton, styles.deleteButton]}
-                                  onPress={() => handleDelete(client)}
+                                  onPress={() => setConfirmDelete(client)}
                                   activeOpacity={0.8}
                                   accessibilityRole="button"
                                   accessibilityLabel={`Eliminar ${nombre}`}
@@ -798,6 +805,25 @@ export default function ClientesScreen() {
         title={alertState.title}
         message={alertState.message}
         onClose={() => setAlertState(prev => ({ ...prev, visible: false }))}
+      />
+
+      <AlertModal
+        visible={confirmDelete !== null}
+        type="warning"
+        title="Eliminar cliente"
+        message={
+          confirmDelete
+            ? `Se eliminará ${clientDisplayName(confirmDelete)}. Esta acción no se puede deshacer.`
+            : ''
+        }
+        showCancel
+        confirmText="Eliminar"
+        onConfirm={() => {
+          const client = confirmDelete;
+          setConfirmDelete(null);
+          if (client) void handleDelete(client);
+        }}
+        onClose={() => setConfirmDelete(null)}
       />
     </View>
   );
@@ -1157,7 +1183,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   editButton: {
-    minHeight: 30,
+    minHeight: 36,
     justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,

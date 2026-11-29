@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
+  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -63,6 +64,7 @@ type FormData = {
   talla: string;
   color: string;
   precio_venta: string;
+  precio_compra: string;
   fecha_vencimiento: string;
   stock_inicial: string;
   stock_minimo: string;
@@ -78,6 +80,7 @@ const EMPTY_FORM: FormData = {
   talla: '',
   color: '',
   precio_venta: '',
+  precio_compra: '0',
   fecha_vencimiento: '',
   stock_inicial: '0',
   stock_minimo: '5',
@@ -195,6 +198,7 @@ export default function ProductosScreen() {
     products,
     variants,
     inventory,
+    isLoading,
     addProduct,
     updateProduct,
     addVariant,
@@ -227,6 +231,7 @@ export default function ProductosScreen() {
 
   const [form, setForm] = useState<FormData>(EMPTY_FORM);
   const [editing, setEditing] = useState<EditingSnapshot | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ProductRow | null>(null);
   const [search, setSearch] = useState('');
   const [alertState, setAlertState] = useState<{
     visible: boolean;
@@ -310,6 +315,7 @@ export default function ProductosScreen() {
       talla: row.sizeName,
       color: row.colorName,
       precio_venta: row.variant.precio_venta.toFixed(2),
+      precio_compra: row.variant.precio_compra.toFixed(2),
       fecha_vencimiento: row.product.fecha_vencimiento ?? '',
       stock_inicial: String(row.inventory?.stock_actual ?? 0),
       stock_minimo: String(row.inventory?.stock_minimo ?? 5),
@@ -327,12 +333,12 @@ export default function ProductosScreen() {
     const color = form.color.trim();
     const fechaVencimiento = form.fecha_vencimiento.trim();
 
-    if (!code || !model || !brand || !categoria || !size || !color || !fechaVencimiento) {
+    if (!code || !model || !brand || !categoria || !size || !color) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert(
         'error',
         'Datos incompletos',
-        'Completa código, modelo, marca, categoría, talla, color y fecha de vencimiento.',
+        'Completa código, modelo, marca, categoría, talla y color.',
       );
       return;
     }
@@ -344,19 +350,18 @@ export default function ProductosScreen() {
       return;
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaVencimiento)) {
+    if (fechaVencimiento && !/^\d{4}-\d{2}-\d{2}$/.test(fechaVencimiento)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showAlert(
-        'error',
-        'Fecha inválida',
-        'Ingresa la fecha de vencimiento con el formato AAAA-MM-DD.',
-      );
+      showAlert('error', 'Fecha inválida', 'Usa el formato AAAA-MM-DD para la fecha de ingreso.');
       return;
     }
 
-    if (Number.isNaN(new Date(`${fechaVencimiento}T00:00:00`).getTime())) {
+    if (
+      fechaVencimiento &&
+      Number.isNaN(new Date(`${fechaVencimiento}T00:00:00`).getTime())
+    ) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showAlert('error', 'Fecha inválida', 'La fecha de vencimiento no es válida.');
+      showAlert('error', 'Fecha inválida', 'La fecha de ingreso no es válida.');
       return;
     }
 
@@ -370,6 +375,13 @@ export default function ProductosScreen() {
     if (!Number.isFinite(price) || price <= 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert('error', 'Precio inválido', 'Ingresa un precio de venta mayor a 0.');
+      return;
+    }
+
+    const purchasePrice = Number(form.precio_compra.trim().replace(',', '.') || '0');
+    if (!Number.isFinite(purchasePrice) || purchasePrice < 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showAlert('error', 'Costo inválido', 'Ingresa un precio de compra mayor o igual a 0.');
       return;
     }
 
@@ -470,13 +482,14 @@ export default function ProductosScreen() {
           nombre: model,
           id_marca: brandEntity.id,
           id_categoria: categoryId,
-          fecha_vencimiento: fechaVencimiento,
+          fecha_vencimiento: fechaVencimiento || undefined,
           estado: form.estado,
         });
         await updateVariant(editing.variantId, {
           id_talla: sizeEntity.id,
           id_color: colorEntity.id,
           codigo_barras: code,
+          precio_compra: purchasePrice,
           precio_venta: price,
         });
         await setVariantInventory(editing.variantId, stockActual, stockMinimo, stockMaximo);
@@ -514,7 +527,7 @@ export default function ProductosScreen() {
 
           await updateProduct(existingProduct.id, {
             id_categoria: categoryId,
-            fecha_vencimiento: fechaVencimiento,
+            fecha_vencimiento: fechaVencimiento || undefined,
             estado: form.estado,
           });
 
@@ -524,7 +537,7 @@ export default function ProductosScreen() {
               id_talla: sizeEntity.id,
               id_color: colorEntity.id,
               codigo_barras: code,
-              precio_compra: 0,
+              precio_compra: purchasePrice,
               precio_venta: price,
             },
             stockActual,
@@ -538,7 +551,7 @@ export default function ProductosScreen() {
             id_categoria: categoryId,
             id_genero: fallbackGenero,
             nombre: model,
-            fecha_vencimiento: fechaVencimiento,
+            fecha_vencimiento: fechaVencimiento || undefined,
             estado: form.estado,
           });
 
@@ -548,7 +561,7 @@ export default function ProductosScreen() {
               id_talla: sizeEntity.id,
               id_color: colorEntity.id,
               codigo_barras: code,
-              precio_compra: 0,
+              precio_compra: purchasePrice,
               precio_venta: price,
             },
             stockActual,
@@ -583,7 +596,7 @@ export default function ProductosScreen() {
       await deleteProduct(row.product.id);
       if (editing?.productId === row.product.id) handleClear();
       if (user?.employeeId) {
-        log(user.employeeId, 'PRODUCT_UPDATED', `Producto "${row.product.nombre}" eliminado`);
+        log(user.employeeId, 'PRODUCT_DELETED', `Producto "${row.product.nombre}" eliminado`);
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showAlert('success', 'Producto eliminado', 'El producto se eliminó correctamente.');
@@ -716,22 +729,41 @@ export default function ProductosScreen() {
                     </View>
                   </View>
 
-                  <View>
-                    <Text style={styles.label}>Precio de venta (S/)</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={form.precio_venta}
-                      onChangeText={value => setForm(prev => ({ ...prev, precio_venta: value }))}
-                      placeholder="0.00"
-                      placeholderTextColor={PALETTE.placeholder}
-                      keyboardType="decimal-pad"
-                      underlineColorAndroid="transparent"
-                      selectionColor={PALETTE.active}
-                    />
+                  <View style={styles.rowTwo}>
+                    <View style={styles.rowHalf}>
+                      <Text style={styles.label}>Precio de compra (S/)</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={form.precio_compra}
+                        onChangeText={value =>
+                          setForm(prev => ({ ...prev, precio_compra: value }))
+                        }
+                        placeholder="0.00"
+                        placeholderTextColor={PALETTE.placeholder}
+                        keyboardType="decimal-pad"
+                        underlineColorAndroid="transparent"
+                        selectionColor={PALETTE.active}
+                      />
+                    </View>
+                    <View style={styles.rowHalf}>
+                      <Text style={styles.label}>Precio de venta (S/)</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={form.precio_venta}
+                        onChangeText={value =>
+                          setForm(prev => ({ ...prev, precio_venta: value }))
+                        }
+                        placeholder="0.00"
+                        placeholderTextColor={PALETTE.placeholder}
+                        keyboardType="decimal-pad"
+                        underlineColorAndroid="transparent"
+                        selectionColor={PALETTE.active}
+                      />
+                    </View>
                   </View>
 
                   <View>
-                    <Text style={styles.label}>Fecha de vencimiento</Text>
+                    <Text style={styles.label}>Fecha de ingreso (opcional)</Text>
                     <TextInput
                       style={styles.input}
                       value={form.fecha_vencimiento}
@@ -869,9 +901,9 @@ export default function ProductosScreen() {
                         onPress={() => setSearch('')}
                         activeOpacity={0.8}
                         accessibilityRole="button"
-                        accessibilityLabel="Listar todos los productos"
+                        accessibilityLabel="Ver todos los productos"
                       >
-                        <Text style={styles.listButtonText}>Listar</Text>
+                        <Text style={styles.listButtonText}>Ver todos</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -886,7 +918,7 @@ export default function ProductosScreen() {
                         <Text style={[styles.th, styles.colTalla, styles.thCenter]}>
                           Talla
                         </Text>
-                        <Text style={[styles.th, styles.colVencimiento]}>Vence</Text>
+                        <Text style={[styles.th, styles.colVencimiento]}>Ingreso</Text>
                         <Text style={[styles.th, styles.colPrecio]}>Precio</Text>
                         <Text style={[styles.th, styles.colStock]}>Stock</Text>
                         <Text style={[styles.th, styles.colEstado, styles.thCenter]}>
@@ -897,9 +929,27 @@ export default function ProductosScreen() {
                         </Text>
                       </View>
 
-                      {filteredRows.length === 0 ? (
+                      {isLoading ? (
                         <View style={styles.emptyRow}>
-                          <Text style={styles.emptyText}>Sin productos registrados.</Text>
+                          <ActivityIndicator size="small" color={ADMIN.active} />
+                          <Text style={styles.emptyText}>Cargando productos…</Text>
+                        </View>
+                      ) : filteredRows.length === 0 ? (
+                        <View style={styles.emptyRow}>
+                          <Text style={styles.emptyText}>
+                            {search.trim()
+                              ? 'No se encontraron productos.'
+                              : 'Sin productos registrados.'}
+                          </Text>
+                          {search.trim() ? (
+                            <TouchableOpacity
+                              style={styles.emptyAction}
+                              onPress={() => setSearch('')}
+                              activeOpacity={0.8}
+                            >
+                              <Text style={styles.emptyActionText}>Limpiar búsqueda</Text>
+                            </TouchableOpacity>
+                          ) : null}
                         </View>
                       ) : (
                         filteredRows.map(row => {
@@ -1013,7 +1063,7 @@ export default function ProductosScreen() {
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                   style={[styles.editButton, styles.deleteButton]}
-                                  onPress={() => handleDelete(row)}
+                                  onPress={() => setConfirmDelete(row)}
                                   activeOpacity={0.8}
                                   accessibilityRole="button"
                                   accessibilityLabel={`Eliminar ${row.product.nombre}`}
@@ -1045,6 +1095,25 @@ export default function ProductosScreen() {
         title={alertState.title}
         message={alertState.message}
         onClose={() => setAlertState(prev => ({ ...prev, visible: false }))}
+      />
+
+      <AlertModal
+        visible={confirmDelete !== null}
+        type="warning"
+        title="Eliminar producto"
+        message={
+          confirmDelete
+            ? `Se eliminará "${confirmDelete.product.nombre}" con todas sus tallas y variantes. Esta acción no se puede deshacer.`
+            : ''
+        }
+        showCancel
+        confirmText="Eliminar"
+        onConfirm={() => {
+          const row = confirmDelete;
+          setConfirmDelete(null);
+          if (row) void handleDelete(row);
+        }}
+        onClose={() => setConfirmDelete(null)}
       />
     </View>
   );
@@ -1456,7 +1525,7 @@ const styles = StyleSheet.create({
     color: PALETTE.statusInactiveText,
   },
   editButton: {
-    height: 34,
+    height: 36,
     backgroundColor: PALETTE.card,
     borderWidth: 1,
     borderColor: PALETTE.inputBorder,
@@ -1488,6 +1557,20 @@ const styles = StyleSheet.create({
   emptyText: {
     color: PALETTE.textMuted,
     fontSize: FontSize.sm,
+  },
+  emptyAction: {
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: PALETTE.inputBorder,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: PALETTE.card,
+  },
+  emptyActionText: {
+    color: PALETTE.active,
+    fontSize: 11,
+    fontWeight: FontWeight.semibold,
   },
   tableFooter: {
     color: PALETTE.textMuted,

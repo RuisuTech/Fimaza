@@ -28,27 +28,21 @@ const PALETTE = {
 
 const CARD_SHADOW = ADMIN_SHADOW;
 
-const ROLE_VIEWS: Record<
-  string,
-  { label: string; title: string; text: string; modules: string[] }
-> = {
+const ROLE_VIEWS: Record<string, { label: string; title: string; text: string }> = {
   vendedor: {
     label: 'Vendedor',
     title: 'Módulos de ventas',
-    text: 'Como vendedor tendrás acceso a registrar ventas y consultar clientes y productos.',
-    modules: ['Carrito de ventas', 'Clientes', 'Productos'],
+    text: 'Registra ventas y consulta la información de clientes y productos.',
   },
   almacenero: {
     label: 'Almacenero',
     title: 'Módulos de almacén',
-    text: 'Como almacenero tendrás acceso a inventario, guías de entrada y guías de salida.',
-    modules: ['Inventario', 'Guía de entrada', 'Guía de salida'],
+    text: 'Gestiona el inventario, las guías de entrada y las guías de salida.',
   },
   jefe_ventas: {
     label: 'Jefe de Ventas',
     title: 'Módulos de ventas',
-    text: 'Como Jefe de Ventas tendrás acceso a ventas, clientes, productos y reportes.',
-    modules: ['Ventas', 'Clientes', 'Productos', 'Reportes'],
+    text: 'Supervisa ventas, clientes, productos y reportes del equipo.',
   },
 };
 
@@ -61,9 +55,8 @@ export default function CollaboratorHome() {
   const firstName = user?.name?.split(' ')[0] || 'colaborador';
   const roleView = ROLE_VIEWS[user?.role ?? ''] ?? {
     label: 'Colaborador',
-    title: 'Módulos en preparación',
-    text: 'Cuando estén listos verás aquí las opciones disponibles para tu rol.',
-    modules: [],
+    title: 'Tu espacio de trabajo',
+    text: 'Estos son los módulos habilitados para tu cuenta.',
   };
 
   const modules = (user?.modules ?? []).filter(
@@ -94,7 +87,7 @@ export default function CollaboratorHome() {
 
           <View style={styles.card}>
             <View style={styles.iconWrap}>
-              <Ionicons name="construct-outline" size={28} color={PALETTE.active} />
+              <Ionicons name="grid-outline" size={28} color={PALETTE.active} />
             </View>
             <Text style={styles.cardTitle}>{roleView.title}</Text>
             <Text style={styles.cardText}>{roleView.text}</Text>
@@ -110,16 +103,22 @@ export default function CollaboratorHome() {
                     accessibilityRole="button"
                     accessibilityLabel={`Abrir módulo ${MODULE_LABELS[moduleKey]}`}
                   >
-                    <Ionicons name="ellipse-outline" size={12} color={PALETTE.active} />
+                    <View style={styles.moduleIcon}>
+                      <Ionicons name="briefcase-outline" size={16} color={PALETTE.active} />
+                    </View>
                     <Text style={styles.moduleText}>{MODULE_LABELS[moduleKey]}</Text>
-                    <Ionicons name="chevron-forward" size={16} color={PALETTE.textMuted} />
+                    <Ionicons name="chevron-forward" size={18} color={PALETTE.textMuted} />
                   </TouchableOpacity>
                 ))}
               </View>
             ) : (
-              <Text style={styles.cardText}>
-                No tienes módulos asignados. Contacta al administrador.
-              </Text>
+              <View style={styles.emptyModules}>
+                <Ionicons name="lock-closed-outline" size={18} color={PALETTE.textMuted} />
+                <Text style={[styles.cardText, styles.emptyModulesText]}>
+                  Aún no tienes módulos asignados. Contacta al administrador para habilitar
+                  Ventas, Compras o Almacén.
+                </Text>
+              </View>
             )}
 
             <View style={styles.roleBadge}>
@@ -209,13 +208,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingVertical: 8,
+    minHeight: 48,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: PALETTE.cardBorder,
+    borderRadius: BorderRadius.sm,
+  },
+  moduleIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: PALETTE.activeLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   moduleText: {
     flex: 1,
     color: PALETTE.heading,
-    fontSize: FontSize.sm,
+    fontSize: FontSize.md,
     fontWeight: FontWeight.medium,
+  },
+  emptyModules: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    marginTop: Spacing.lg,
+  },
+  emptyModulesText: {
+    flex: 1,
+    marginTop: 0,
   },
   moduleStatus: {
     color: PALETTE.textMuted,

@@ -34,18 +34,19 @@ interface ShortageRow {
 export default function FaltantesScreen() {
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
-  const { inventory, variants, products } = useProducts();
+  const { inventory, variants, products, isLoading } = useProducts();
   const { tallas } = useCatalogs();
   const { suppliers } = useSuppliers();
   const { createPurchaseOrder } = usePurchases();
   const [rows, setRows] = useState<ShortageRow[]>([]);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
 
-  const supplierOptions = suppliers.map(supplier => ({
+  const activeSuppliers = suppliers.filter(supplier => supplier.estado);
+  const supplierOptions = activeSuppliers.map(supplier => ({
     label: supplier.razon_social,
     value: String(supplier.id),
   }));
-  const defaultSupplier = suppliers[0] ? String(suppliers[0].id) : '';
+  const defaultSupplier = activeSuppliers[0] ? String(activeSuppliers[0].id) : '';
 
   const buildRows = useCallback(
     (): ShortageRow[] =>
@@ -179,6 +180,7 @@ export default function FaltantesScreen() {
             <DataTable
               columns={columns}
               rows={rows}
+              loading={isLoading}
               keyExtractor={row => row.id}
               minWidth={860}
               emptyText="No hay productos bajo el mínimo."
@@ -213,6 +215,27 @@ export default function FaltantesScreen() {
                 const selected = rows.filter(row => row.selected && row.reponer > 0);
                 if (selected.length === 0) {
                   showAlert('warning', 'Sin productos', 'Selecciona al menos un producto.');
+                  return;
+                }
+
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                  showAlert(
+                    'error',
+                    'Fecha inválida',
+                    'Usa el formato AAAA-MM-DD para la fecha requerida.',
+                  );
+                  return;
+                }
+
+                const requiredDate = new Date(`${date}T00:00:00`);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                if (Number.isNaN(requiredDate.getTime()) || requiredDate < today) {
+                  showAlert(
+                    'error',
+                    'Fecha inválida',
+                    'La fecha requerida no puede ser anterior a hoy.',
+                  );
                   return;
                 }
 
@@ -251,6 +274,7 @@ export default function FaltantesScreen() {
                   'Pedido generado',
                   `${created} pedido(s) · ${summary.products} productos · ${summary.pairs} pares.`,
                 );
+                setRows([]);
               }}
             />
             <AdminButton

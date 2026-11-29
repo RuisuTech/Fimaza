@@ -7,6 +7,17 @@ interface AlertState {
   type: AlertType;
   title: string;
   message: string;
+  showCancel?: boolean;
+  confirmText?: string;
+  onConfirm?: () => void;
+}
+
+interface ConfirmOptions {
+  title: string;
+  message: string;
+  confirmText?: string;
+  type?: AlertType;
+  onConfirm: () => void;
 }
 
 export function useAdminAlert() {
@@ -21,7 +32,42 @@ export function useAdminAlert() {
     setAlert({ visible: true, type, title, message });
   };
 
-  const closeAlert = () => setAlert(previous => ({ ...previous, visible: false }));
+  const showConfirm = ({
+    title,
+    message,
+    confirmText = 'Confirmar',
+    type = 'warning',
+    onConfirm,
+  }: ConfirmOptions) => {
+    setAlert({
+      visible: true,
+      type,
+      title,
+      message,
+      showCancel: true,
+      confirmText,
+      onConfirm,
+    });
+  };
 
-  return { alert, showAlert, closeAlert };
+  const closeAlert = () =>
+    setAlert(previous => ({
+      ...previous,
+      visible: false,
+      showCancel: false,
+      onConfirm: undefined,
+    }));
+
+  const confirmAlert = () => {
+    const action = alert.onConfirm;
+    setAlert(previous => ({
+      ...previous,
+      visible: false,
+      showCancel: false,
+      onConfirm: undefined,
+    }));
+    action?.();
+  };
+
+  return { alert, showAlert, showConfirm, closeAlert, confirmAlert };
 }

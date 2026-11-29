@@ -20,6 +20,7 @@ export default function TableScrollView({
     const node = event.currentTarget as HTMLElement | null;
     if (!node || typeof node.scrollWidth !== 'number') return;
     if (node.scrollWidth <= node.clientWidth + 1) return;
+    if (!event.shiftKey) return;
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
 
     const atStart = node.scrollLeft <= 0 && event.deltaY < 0;

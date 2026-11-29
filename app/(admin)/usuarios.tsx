@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
+  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -189,6 +190,7 @@ function SelectField<T extends string | number | boolean>({
 export default function UsuariosScreen() {
   const {
     employees,
+    isLoading,
     addEmployee,
     updateEmployee,
     toggleEmployeeStatus,
@@ -226,19 +228,28 @@ export default function UsuariosScreen() {
 
   const [policy, setPolicy] = useState<SecurityPolicy>(EMPTY_POLICY);
   const [policySaving, setPolicySaving] = useState(false);
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policyError, setPolicyError] = useState('');
 
   const loadPolicy = useCallback(async () => {
+    setPolicyLoading(true);
+    setPolicyError('');
     const { data, error } = await supabase
       .from('security_policies')
       .select('max_failed_attempts, lockout_minutes, password_change_days')
       .eq('id', 1)
       .single();
-    if (error || !data) return;
+    if (error || !data) {
+      setPolicyError('No se pudieron cargar las políticas de seguridad.');
+      setPolicyLoading(false);
+      return;
+    }
     setPolicy({
       max_failed_attempts: Number(data.max_failed_attempts ?? 3),
       lockout_minutes: Number(data.lockout_minutes ?? 15),
       password_change_days: Number(data.password_change_days ?? 90),
     });
+    setPolicyLoading(false);
   }, []);
 
   useEffect(() => {
@@ -297,7 +308,7 @@ export default function UsuariosScreen() {
             cargo.id === 1
               ? 'Administrador'
               : cargo.id === 2
-                ? 'Vendedora'
+                ? 'Vendedor'
                 : cargo.nombre_cargo,
         })),
     [cargos],
@@ -310,8 +321,8 @@ export default function UsuariosScreen() {
 
   const getRoleLabel = (idCargo: number) => {
     if (idCargo === 1) return 'Administrador';
-    if (idCargo === 2) return 'Vendedora';
-    return cargos.find(cargo => cargo.id === idCargo)?.nombre_cargo ?? 'Vendedora';
+    if (idCargo === 2) return 'Vendedor';
+    return cargos.find(cargo => cargo.id === idCargo)?.nombre_cargo ?? 'Vendedor';
   };
 
   const filteredEmployees = useMemo(() => {
@@ -908,10 +919,10 @@ export default function UsuariosScreen() {
                       onPress={handleSave}
                       activeOpacity={0.85}
                       accessibilityRole="button"
-                      accessibilityLabel="Grabar usuario"
+                      accessibilityLabel="Guardar usuario"
                     >
                       <Text style={styles.saveButtonText}>
-                        {editingEmployee ? 'Grabar cambios' : 'Grabar usuario'}
+                        {editingEmployee ? 'Guardar cambios' : 'Guardar usuario'}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -928,7 +939,7 @@ export default function UsuariosScreen() {
                       onPress={() => router.back()}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel="Retornar"
+                      accessibilityLabel="Volver"
                     >
                       <Text style={styles.clearButtonText}>RETORNAR</Text>
                     </TouchableOpacity>
@@ -963,9 +974,9 @@ export default function UsuariosScreen() {
                         onPress={() => setSearch('')}
                         activeOpacity={0.8}
                         accessibilityRole="button"
-                        accessibilityLabel="Listar todos los usuarios"
+                        accessibilityLabel="Ver todos los usuarios"
                       >
-                        <Text style={styles.listButtonText}>Listar</Text>
+                        <Text style={styles.listButtonText}>Ver todos</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -987,7 +998,12 @@ export default function UsuariosScreen() {
                         </Text>
                       </View>
 
-                      {filteredEmployees.length === 0 ? (
+                      {isLoading ? (
+                        <View style={styles.emptyRow}>
+                          <ActivityIndicator size="small" color={ADMIN.active} />
+                          <Text style={styles.emptyText}>Cargando usuarios…</Text>
+                        </View>
+                      ) : filteredEmployees.length === 0 ? (
                         <View style={styles.emptyRow}>
                           <Text style={styles.emptyText}>
                             {search.trim()
@@ -1138,6 +1154,14 @@ export default function UsuariosScreen() {
                 contraseña. La contraseña debe tener al menos 8 caracteres, una mayúscula, un
                 número y un carácter especial.
               </Text>
+              {policyLoading ? (
+                <View style={styles.policyStatus}>
+                  <ActivityIndicator size="small" color={PALETTE.active} />
+                  <Text style={styles.helpText}>Cargando políticas…</Text>
+                </View>
+              ) : policyError ? (
+                <Text style={styles.policyError}>{policyError}</Text>
+              ) : null}
               <View style={styles.rowTwo}>
                 <View style={styles.rowHalf}>
                   <Text style={styles.label}>Intentos fallidos máximos</Text>
@@ -1191,9 +1215,13 @@ export default function UsuariosScreen() {
                 </View>
               </View>
               <TouchableOpacity
-                style={[styles.policySave, policySaving && styles.disabledButton]}
+                style={[
+                  styles.policySave,
+                  (policySaving || policyLoading || Boolean(policyError)) &&
+                    styles.disabledButton,
+                ]}
                 onPress={handleSavePolicy}
-                disabled={policySaving}
+                disabled={policySaving || policyLoading || Boolean(policyError)}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel="Guardar políticas de seguridad"
@@ -1477,6 +1505,17 @@ const styles = StyleSheet.create({
   moduleOptionTextActive: {
     color: PALETTE.active,
   },
+  policyStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  policyError: {
+    color: ADMIN.danger,
+    fontSize: FontSize.sm,
+    marginBottom: 12,
+  },
   policySave: {
     height: 44,
     marginTop: 4,
@@ -1691,7 +1730,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   editButton: {
-    minHeight: 30,
+    minHeight: 36,
     justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,
@@ -1707,7 +1746,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   statusButton: {
-    minHeight: 30,
+    minHeight: 36,
     justifyContent: 'center',
     backgroundColor: PALETTE.dark,
     borderRadius: BorderRadius.sm,
@@ -1727,7 +1766,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   deleteButton: {
-    minHeight: 30,
+    minHeight: 36,
     justifyContent: 'center',
     backgroundColor: PALETTE.card,
     borderWidth: 1,

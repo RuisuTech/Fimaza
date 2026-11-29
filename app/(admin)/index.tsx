@@ -12,9 +12,13 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AdminTopNav from '@/components/AdminTopNav';
+import { useAuth } from '@/context/AuthContext';
+import { useClients } from '@/context/ClientsContext';
 import { useProducts } from '@/context/ProductsContext';
+import { useSales } from '@/context/SalesContext';
+import { canAccessAdminSection } from '@/lib/modules';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
-import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
+import { Spacing, BorderRadius, FontSize, FontWeight, TouchTarget } from '@/constants/theme';
 
 const PALETTE = {
   page: ADMIN.page,
@@ -42,51 +46,72 @@ interface ModuleDef {
 const MODULES: ModuleDef[] = [
   {
     id: '01',
-    section: 'GESTIÓN DEL SISTEMA',
+    section: 'usuarios',
     title: 'Usuarios',
     description: 'Quién entra al sistema y con qué rol.',
     route: '/(admin)/usuarios',
   },
   {
     id: '02',
-    section: 'GESTIONAR VENTAS',
+    section: 'clientes',
     title: 'Clientes',
     description: 'Datos de tus compradores para la boleta.',
     route: '/(admin)/clientes',
   },
   {
     id: '03',
-    section: 'GESTIONAR VENTAS',
+    section: 'productos',
     title: 'Productos',
     description: 'Modelos, tallas, precios y stock mínimo.',
     route: '/(admin)/productos',
   },
   {
     id: '04',
-    section: 'GESTIONAR COMPRAS',
+    section: 'proveedores',
     title: 'Proveedores',
     description: 'Directorio de proveedores de calzado.',
     route: '/(admin)/proveedores',
+  },
+  {
+    id: '05',
+    section: 'ventas',
+    title: 'Ventas',
+    description: 'Registra boletas y emite guías de salida.',
+    route: '/(admin)/ventas/carrito',
+  },
+  {
+    id: '06',
+    section: 'compras',
+    title: 'Compras',
+    description: 'Cotizaciones, pedidos, órdenes y facturas.',
+    route: '/(admin)/compras/pedidos',
+  },
+  {
+    id: '07',
+    section: 'almacen',
+    title: 'Almacén',
+    description: 'Inventario, guías de entrada y salida.',
+    route: '/(admin)/almacen/inventario',
+  },
+  {
+    id: '08',
+    section: 'reportes',
+    title: 'Reportes',
+    description: 'Consulta el desempeño de las ventas.',
+    route: '/(admin)/reportes/ventas',
   },
 ];
 
 interface ModuleCardProps {
   module: ModuleDef;
-  isMobile: boolean;
-  isTablet?: boolean;
   onOpen: (module: ModuleDef) => void;
 }
 
-function ModuleCard({ module, isMobile, isTablet, onOpen }: ModuleCardProps) {
+function ModuleCard({ module, onOpen }: ModuleCardProps) {
   return (
-    <View
-      style={[
-        styles.card,
-        isMobile ? styles.cardMobile : isTablet ? styles.cardTablet : styles.cardFlex,
-      ]}
-    >
+    <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Text style={styles.cardSection}>{module.section}</Text>
+        <Text style={styles.cardSection}>{module.section.toUpperCase()}</Text>
         <Text style={styles.cardNumber}>{module.id}</Text>
       </View>
       <View style={styles.cardBody}>
@@ -100,43 +125,87 @@ function ModuleCard({ module, isMobile, isTablet, onOpen }: ModuleCardProps) {
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel={`Abrir ${module.title}`}
-          hitSlop={4}
+          hitSlop={6}
         >
-          <Text style={styles.cardButtonText}>Abrir →</Text>
+          <Text style={styles.cardButtonText}>Abrir</Text>
+          <Ionicons name="arrow-forward" size={15} color={PALETTE.white} />
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-function TicketCard() {
+interface OverviewCardProps {
+  loading: boolean;
+  products: number;
+  stock: number;
+  lowStock: number;
+  clients: number;
+  salesToday: number;
+  salesAmount: number;
+}
+
+function OverviewCard({
+  loading,
+  products,
+  stock,
+  lowStock,
+  clients,
+  salesToday,
+  salesAmount,
+}: OverviewCardProps) {
+  const value = (amount: number | string) => (loading ? '…' : String(amount));
+
   return (
-    <View style={styles.ticket}>
-      <Text style={styles.ticketBrand}>FIMAZA</Text>
-      <Text style={styles.ticketType}>BOLETA ELECTRÓNICA</Text>
-      <Text style={styles.ticketNumber}>B001-00000000</Text>
-
-      <View style={styles.ticketDashed} />
-
-      <View style={styles.ticketItems}>
-        <View style={styles.ticketRow}>
-          <Text style={styles.ticketItem}>ZAPATILLA A · T40</Text>
-          <Text style={styles.ticketPrice}>S/ 000.00</Text>
-        </View>
-        <View style={styles.ticketRow}>
-          <Text style={styles.ticketItem}>ZAPATILLA B · T38</Text>
-          <Text style={styles.ticketPrice}>S/ 000.00</Text>
-        </View>
+    <View style={styles.overview}>
+      <View style={styles.overviewHeader}>
+        <Ionicons name="pulse-outline" size={18} color={PALETTE.active} />
+        <Text style={styles.overviewTitle}>Resumen operativo</Text>
       </View>
 
-      <View style={styles.ticketSolid} />
-
-      <View style={styles.ticketRow}>
-        <Text style={styles.ticketTotal}>TOTAL</Text>
-        <Text style={styles.ticketTotal}>S/ 000.00</Text>
+      <View style={styles.overviewRow}>
+        <Text style={styles.overviewLabel}>Pares en stock</Text>
+        <Text style={styles.overviewValue}>{value(stock)}</Text>
+      </View>
+      <View style={styles.overviewRow}>
+        <Text style={styles.overviewLabel}>Productos</Text>
+        <Text style={styles.overviewValue}>{value(products)}</Text>
+      </View>
+      <View style={styles.overviewRow}>
+        <Text style={styles.overviewLabel}>Clientes activos</Text>
+        <Text style={styles.overviewValue}>{value(clients)}</Text>
+      </View>
+      <View style={styles.overviewRow}>
+        <Text style={styles.overviewLabel}>Ventas de hoy</Text>
+        <Text style={styles.overviewValue}>{value(salesToday)}</Text>
+      </View>
+      <View style={styles.overviewRow}>
+        <Text style={styles.overviewLabel}>Monto de hoy</Text>
+        <Text style={styles.overviewValue}>
+          {loading ? '…' : `S/ ${salesAmount.toFixed(2)}`}
+        </Text>
       </View>
 
-      <Text style={styles.ticketFooter}>GRACIAS POR SU COMPRA</Text>
+      <View style={styles.overviewDivider} />
+      <View style={styles.overviewAlert}>
+        <Ionicons
+          name={lowStock > 0 ? 'alert-circle-outline' : 'checkmark-circle-outline'}
+          size={16}
+          color={lowStock > 0 ? '#b45309' : ADMIN.success}
+        />
+        <Text
+          style={[
+            styles.overviewAlertText,
+            lowStock > 0 ? styles.overviewAlertTextWarning : styles.overviewAlertTextOk,
+          ]}
+        >
+          {loading
+            ? 'Calculando stock…'
+            : lowStock > 0
+              ? `${lowStock} producto${lowStock === 1 ? '' : 's'} con stock bajo`
+              : 'Stock dentro del mínimo'}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -144,14 +213,27 @@ function TicketCard() {
 export default function AdminDashboard() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { inventory } = useProducts();
+  const { user } = useAuth();
+  const { inventory, products, isLoading: productsLoading } = useProducts();
+  const { sales, isLoading: salesLoading } = useSales();
+  const { clients, isLoading: clientsLoading } = useClients();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const isMobile = width < 700;
 
-  const lowStockCount = inventory.filter(
-    item => item.stock_actual <= item.stock_minimo,
-  ).length;
+  const loading = productsLoading || salesLoading || clientsLoading;
+  const lowStockCount = loading
+    ? 0
+    : inventory.filter(item => item.stock_actual <= item.stock_minimo).length;
+  const totalStock = inventory.reduce((sum, item) => sum + item.stock_actual, 0);
+  const todayKey = new Date().toDateString();
+  const salesToday = sales.filter(sale => new Date(sale.fecha).toDateString() === todayKey);
+  const salesAmount = salesToday.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
+  const activeClients = clients.filter(client => client.estado).length;
+
+  const visibleModules = MODULES.filter(module =>
+    canAccessAdminSection(user?.role, user?.modules, module.section),
+  );
 
   const handleOpen = (route: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -179,7 +261,7 @@ export default function AdminDashboard() {
             Elige un módulo para empezar. Verás solo lo que tu rol permite.
           </Text>
 
-          {lowStockCount > 0 ? (
+          {!loading && lowStockCount > 0 ? (
             <TouchableOpacity
               style={styles.stockAlert}
               onPress={() => {
@@ -196,8 +278,8 @@ export default function AdminDashboard() {
               <View style={styles.stockAlertBody}>
                 <Text style={styles.stockAlertTitle}>Alerta de reabastecimiento</Text>
                 <Text style={styles.stockAlertText}>
-                  {lowStockCount} producto(s) llegaron al stock mínimo. Genera un pedido de
-                  faltantes.
+                  {lowStockCount} producto{lowStockCount === 1 ? '' : 's'} llegaron al stock
+                  mínimo. Genera un pedido de faltantes.
                 </Text>
               </View>
               <Text style={styles.stockAlertAction}>Ver</Text>
@@ -206,51 +288,27 @@ export default function AdminDashboard() {
 
           <View style={[styles.mainLayout, isDesktop && styles.mainLayoutDesktop]}>
             <View style={[styles.modulesColumn, isDesktop && styles.modulesColumnDesktop]}>
-              {isDesktop ? (
-                <>
-                  <View style={styles.cardsRow}>
-                    {MODULES.slice(0, 3).map(module => (
-                      <ModuleCard
-                        key={module.id}
-                        module={module}
-                        isMobile={false}
-                        onOpen={item => handleOpen(item.route)}
-                      />
-                    ))}
-                  </View>
+              <View style={styles.cardsRow}>
+                {visibleModules.map(module => (
                   <ModuleCard
-                    module={MODULES[3]}
-                    isMobile
+                    key={module.id}
+                    module={module}
                     onOpen={item => handleOpen(item.route)}
                   />
-                </>
-              ) : (
-                <View
-                  style={[
-                    styles.cardsRow,
-                    isMobile ? styles.cardsRowMobile : styles.cardsRowTablet,
-                  ]}
-                >
-                  {MODULES.map(module => (
-                    <ModuleCard
-                      key={module.id}
-                      module={module}
-                      isMobile={isMobile}
-                      isTablet={!isMobile}
-                      onOpen={item => handleOpen(item.route)}
-                    />
-                  ))}
-                </View>
-              )}
+                ))}
+              </View>
             </View>
 
-            <View
-              style={[
-                styles.ticketColumn,
-                isDesktop ? styles.ticketColumnDesktop : styles.ticketColumnBelow,
-              ]}
-            >
-              <TicketCard />
+            <View style={[styles.overviewColumn, isDesktop && styles.overviewColumnDesktop]}>
+              <OverviewCard
+                loading={loading}
+                products={products.length}
+                stock={totalStock}
+                lowStock={lowStockCount}
+                clients={activeClients}
+                salesToday={salesToday.length}
+                salesAmount={salesAmount}
+              />
             </View>
           </View>
         </View>
@@ -298,6 +356,45 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     marginBottom: Spacing.xl,
   },
+  stockAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
+  },
+  stockAlertIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: BorderRadius.full,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stockAlertBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  stockAlertTitle: {
+    color: '#92400E',
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+  },
+  stockAlertText: {
+    color: '#a16207',
+    fontSize: FontSize.sm,
+    lineHeight: 19,
+    marginTop: 2,
+  },
+  stockAlertAction: {
+    color: '#92400E',
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+  },
   mainLayout: {
     flexDirection: 'column',
     gap: Spacing.xl,
@@ -307,40 +404,36 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   modulesColumn: {
-    gap: Spacing.lg,
     width: '100%',
   },
   modulesColumnDesktop: {
     flex: 1,
     width: 'auto',
+    minWidth: 0,
+  },
+  overviewColumn: {
+    width: '100%',
+  },
+  overviewColumnDesktop: {
+    width: 320,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   cardsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'stretch',
     gap: Spacing.lg,
   },
-  cardsRowMobile: {
-    flexDirection: 'column',
-  },
-  cardsRowTablet: {
-    flexWrap: 'wrap',
-  },
   card: {
+    flexGrow: 1,
+    flexBasis: 250,
+    minWidth: 230,
     backgroundColor: PALETTE.card,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     ...CARD_SHADOW,
-  },
-  cardFlex: {
-    flex: 1,
-  },
-  cardMobile: {
-    width: '100%',
-  },
-  cardTablet: {
-    width: '48%',
-    flexGrow: 0,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -359,7 +452,7 @@ const styles = StyleSheet.create({
     color: PALETTE.cardHeaderText,
     fontSize: 10,
     fontWeight: FontWeight.bold,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
     flexShrink: 1,
   },
   cardNumber: {
@@ -375,7 +468,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: PALETTE.heading,
-    fontSize: FontSize.xxl,
+    fontSize: FontSize.xl,
     fontWeight: FontWeight.bold,
     marginBottom: 6,
   },
@@ -386,7 +479,10 @@ const styles = StyleSheet.create({
   },
   cardButton: {
     alignSelf: 'flex-start',
-    minHeight: 40,
+    minHeight: TouchTarget.minimum,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     justifyContent: 'center',
     backgroundColor: PALETTE.active,
     borderRadius: BorderRadius.sm,
@@ -399,126 +495,60 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semibold,
   },
-  ticketColumn: {
-    width: '100%',
-  },
-  ticketColumnDesktop: {
-    width: 320,
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  ticketColumnBelow: {
-    maxWidth: 420,
-    alignSelf: 'center',
-  },
-  ticket: {
+  overview: {
     backgroundColor: PALETTE.card,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
-    padding: Spacing.xxl,
+    padding: Spacing.xl,
     ...CARD_SHADOW,
   },
-  ticketBrand: {
-    color: PALETTE.heading,
-    fontSize: FontSize.xxl,
-    fontWeight: FontWeight.extrabold,
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
-  ticketType: {
-    color: PALETTE.cardHeaderText,
-    fontSize: 10,
-    fontWeight: FontWeight.semibold,
-    letterSpacing: 1.2,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  ticketNumber: {
-    color: PALETTE.cardNumber,
-    fontSize: FontSize.xs,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  ticketDashed: {
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: ADMIN.border,
-    marginVertical: Spacing.lg,
-  },
-  ticketItems: {
-    gap: 10,
-  },
-  ticketRow: {
+  overviewHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
   },
-  ticketItem: {
-    color: ADMIN.grayText,
-    fontSize: FontSize.sm,
-    letterSpacing: 0.4,
-    flexShrink: 1,
-  },
-  ticketPrice: {
-    color: ADMIN.grayText,
-    fontSize: FontSize.sm,
-  },
-  ticketSolid: {
-    borderTopWidth: 1,
-    borderColor: ADMIN.rowBorder,
-    marginVertical: Spacing.lg,
-  },
-  ticketTotal: {
+  overviewTitle: {
     color: PALETTE.heading,
     fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
   },
-  ticketFooter: {
-    color: PALETTE.cardHeaderText,
-    fontSize: 10,
-    fontWeight: FontWeight.bold,
-    letterSpacing: 1,
-    textAlign: 'center',
-    marginTop: Spacing.xl,
-  },
-  stockAlert: {
+  overviewRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.md,
-    backgroundColor: '#FFF7EA',
-    borderWidth: 1,
-    borderColor: '#F5C26B',
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.xl,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: ADMIN.rowBorder,
   },
-  stockAlertIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FEF3C7',
+  overviewLabel: {
+    color: PALETTE.textMuted,
+    fontSize: FontSize.sm,
+  },
+  overviewValue: {
+    color: PALETTE.heading,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+  },
+  overviewDivider: {
+    height: Spacing.sm,
+  },
+  overviewAlert: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    paddingTop: Spacing.sm,
   },
-  stockAlertBody: {
-    flex: 1,
-    gap: 2,
-  },
-  stockAlertTitle: {
-    color: '#92400E',
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.bold,
-  },
-  stockAlertText: {
-    color: '#78350F',
+  overviewAlertText: {
     fontSize: FontSize.xs,
-    lineHeight: 16,
+    fontWeight: FontWeight.semibold,
   },
-  stockAlertAction: {
-    color: '#B45309',
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.bold,
+  overviewAlertTextWarning: {
+    color: '#b45309',
+  },
+  overviewAlertTextOk: {
+    color: ADMIN.success,
   },
 });

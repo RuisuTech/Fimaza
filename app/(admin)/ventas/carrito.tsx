@@ -314,7 +314,7 @@ export default function CarritoScreen() {
   return (
     <AdminPage
       active="Ventas"
-      title="Carrito de compras"
+      title="Carrito de ventas"
       subtitle="Arma la venta, selecciona al cliente y genera la boleta."
       tabs={ventasTabs('carrito')}
     >
@@ -544,8 +544,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   qtyButton: {
-    width: 26,
-    height: 26,
+    width: 34,
+    height: 34,
     borderWidth: 1,
     borderColor: ADMIN.border,
     borderRadius: 6,

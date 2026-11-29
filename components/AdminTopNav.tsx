@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
-import { useActivity } from '@/context/ActivityContext';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
 export type AdminNavKey =
@@ -40,11 +39,21 @@ interface AdminTopNavProps {
 export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavProps) {
   const router = useRouter();
   const { user, logout } = useAuth();
-  const { log } = useActivity();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isMobile = width < 900;
   const isCompact = width < 420;
+  const navScrollRef = useRef<ScrollView>(null);
+  const navPositions = useRef<Record<string, { x: number; width: number }>>({});
+
+  useEffect(() => {
+    const position = navPositions.current[active];
+    if (!position) return;
+    navScrollRef.current?.scrollTo({
+      x: Math.max(0, position.x - 16),
+      animated: true,
+    });
+  }, [active]);
 
   const roleLabel =
     user?.role === 'admin'
@@ -84,10 +93,9 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
       : []),
   ];
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (user) log(Number(user.id) || 0, 'LOGOUT', 'Cerró sesión');
-    logout();
+    await logout();
     router.dismissAll();
     router.replace('/login');
   };
@@ -103,6 +111,18 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
       <TouchableOpacity
         key={link.label}
         style={[styles.navLink, isActive && styles.navLinkActive]}
+        onLayout={event => {
+          navPositions.current[link.label] = {
+            x: event.nativeEvent.layout.x,
+            width: event.nativeEvent.layout.width,
+          };
+          if (isActive) {
+            navScrollRef.current?.scrollTo({
+              x: Math.max(0, event.nativeEvent.layout.x - 16),
+              animated: false,
+            });
+          }
+        }}
         onPress={() => {
           if (isActive) return;
           handleOpen(link.route);
@@ -111,7 +131,7 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
         accessibilityRole="link"
         accessibilityLabel={link.label}
         accessibilityState={{ selected: isActive }}
-        hitSlop={4}
+        hitSlop={6}
       >
         <Text style={[styles.navLinkText, isActive && styles.navLinkTextActive]}>
           {link.label}
@@ -136,6 +156,15 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
           <Text style={styles.roleText}>{roleLabel}</Text>
         </View>
       )}
+      <TouchableOpacity
+        style={styles.iconButton}
+        onPress={() => router.push('/change-password')}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Cambiar contraseña"
+      >
+        <Ionicons name="key-outline" size={20} color={PALETTE.white} />
+      </TouchableOpacity>
       <TouchableOpacity
         style={styles.logoutButton}
         onPress={handleLogout}
@@ -163,6 +192,7 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
           </View>
           {!hideLinks && (
             <ScrollView
+              ref={navScrollRef}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.navLinksMobile}
@@ -253,7 +283,7 @@ const styles = StyleSheet.create({
   navLink: {
     paddingHorizontal: 14,
     paddingVertical: 10,
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: 'center',
     borderRadius: BorderRadius.sm,
     cursor: 'pointer',
@@ -277,9 +307,16 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     flexShrink: 0,
   },
+  iconButton: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+  },
   logoutButton: {
-    minHeight: 40,
-    minWidth: 40,
+    minHeight: 44,
+    minWidth: 44,
     alignItems: 'center',
     justifyContent: 'center',
     cursor: 'pointer',

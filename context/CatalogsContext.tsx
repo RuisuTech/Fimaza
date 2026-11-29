@@ -34,7 +34,7 @@ const INITIAL_CATEGORIAS: Categoria[] = [
   { id: 1, nombre_categoria: 'Running', descripcion: 'Zapatillas para correr' },
   { id: 2, nombre_categoria: 'Casual', descripcion: 'Uso diario' },
   { id: 3, nombre_categoria: 'Basketball', descripcion: 'Baloncesto' },
-  { id: 4, nombre_categoria: 'Football', descripcion: 'Futbol' },
+  { id: 4, nombre_categoria: 'Football', descripcion: 'Fútbol' },
   { id: 5, nombre_categoria: 'Training', descripcion: 'Entrenamiento' },
   { id: 6, nombre_categoria: 'Skate', descripcion: 'Skateboarding' },
 ];
@@ -76,7 +76,7 @@ const INITIAL_COLORES: Color[] = [
 const INITIAL_CARGOS: Cargo[] = [
   { id: 1, nombre_cargo: 'Administrador', descripcion: 'Acceso completo al sistema', estado: true },
   { id: 2, nombre_cargo: 'Vendedor', descripcion: 'Registro de ventas y consulta de inventario', estado: true },
-  { id: 3, nombre_cargo: 'Almacenero', descripcion: 'Gestion de inventario', estado: true },
+  { id: 3, nombre_cargo: 'Almacenero', descripcion: 'Gestión de inventario', estado: true },
 ];
 
 const CatalogsContext = createContext<CatalogsContextType | undefined>(undefined);

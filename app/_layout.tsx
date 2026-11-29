@@ -45,8 +45,6 @@ function RootLayoutNav() {
       if (!inChangePassword) {
         router.replace('/change-password');
       }
-    } else if (user && inChangePassword) {
-      router.replace(home);
     } else if (
       user &&
       inAdminGroup &&

@@ -363,9 +363,9 @@ export default function GuiaEntradaScreen() {
                 void loadNextGuide();
               }}
             />
-            <AdminButton label="Listar" variant="secondary" fullWidth onPress={() => void refresh()} />
+            <AdminButton label="Actualizar" variant="secondary" fullWidth onPress={() => void refresh()} />
             <AdminButton
-              label="Retornar"
+              label="Volver"
               variant="secondary"
               fullWidth
               onPress={() => router.back()}
