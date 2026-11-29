@@ -21,6 +21,7 @@ import TableScrollView from '@/components/admin/TableScrollView';
 import { gestionTabs } from '@/constants/adminTabs';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useClients } from '@/context/ClientsContext';
+import { useAuth } from '@/context/AuthContext';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 import { Cliente } from '@/types';
 import { clientDisplayName, clientDocument, clientInitials } from '@/lib/clients';
@@ -168,6 +169,7 @@ function SelectField<T extends string | number | boolean>({
 
 export default function ClientesScreen() {
   const { clients, addClient, updateClient, toggleClientStatus, deleteClient } = useClients();
+  const { user } = useAuth();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -394,7 +396,12 @@ export default function ClientesScreen() {
             Registra al cliente una sola vez y úsalo en cada venta y boleta.
           </Text>
 
-          <ModuleTabs items={gestionTabs('clientes')} />
+          <ModuleTabs
+            items={gestionTabs('clientes', {
+              isAdmin: user?.role === 'admin',
+              modules: user?.modules ?? [],
+            })}
+          />
 
           <AdminSummaryChips
             items={[

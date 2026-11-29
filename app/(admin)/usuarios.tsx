@@ -636,7 +636,12 @@ export default function UsuariosScreen() {
             Solo el Administrador puede crear, modificar y desactivar usuarios.
           </Text>
 
-          <ModuleTabs items={gestionTabs('usuarios')} />
+          <ModuleTabs
+            items={gestionTabs('usuarios', {
+              isAdmin: user?.role === 'admin',
+              modules: user?.modules ?? [],
+            })}
+          />
 
           <AdminSummaryChips
             items={[

@@ -1,12 +1,34 @@
 import type { ModuleTab } from '@/components/admin/ModuleTabs';
 
-export function gestionTabs(active: 'usuarios' | 'clientes' | 'productos' | 'proveedores'): ModuleTab[] {
-  return [
+interface GestionPermissions {
+  isAdmin: boolean;
+  modules: string[];
+}
+
+export function gestionTabs(
+  active: 'usuarios' | 'clientes' | 'productos' | 'proveedores',
+  permissions?: GestionPermissions,
+): ModuleTab[] {
+  const tabs: ModuleTab[] = [
     { label: 'Usuarios', route: '/(admin)/usuarios', active: active === 'usuarios' },
     { label: 'Clientes', route: '/(admin)/clientes', active: active === 'clientes' },
     { label: 'Productos', route: '/(admin)/productos', active: active === 'productos' },
     { label: 'Proveedores', route: '/(admin)/proveedores', active: active === 'proveedores' },
   ];
+
+  if (!permissions) return tabs;
+
+  const { isAdmin, modules } = permissions;
+
+  return tabs.filter(tab => {
+    if (tab.label === 'Usuarios') return isAdmin;
+    if (tab.label === 'Clientes') return isAdmin || modules.includes('Ventas');
+    if (tab.label === 'Productos') {
+      return isAdmin || modules.some(module => ['Ventas', 'Compras', 'Almacen'].includes(module));
+    }
+    if (tab.label === 'Proveedores') return isAdmin || modules.includes('Compras');
+    return true;
+  });
 }
 
 export function comprasTabs(

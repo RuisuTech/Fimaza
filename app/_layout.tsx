@@ -15,6 +15,7 @@ import { WarehouseProvider } from '@/context/WarehouseContext';
 import { PurchasesProvider } from '@/context/PurchasesContext';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { Colors } from '@/constants/theme';
+import { canAccessAdminSection } from '@/lib/modules';
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
@@ -38,7 +39,11 @@ function RootLayoutNav() {
     if (!user && inAuthGroup) {
       router.dismissAll();
       router.replace('/login');
-    } else if (user && inAdminGroup && user.role !== 'admin') {
+    } else if (
+      user &&
+      inAdminGroup &&
+      !canAccessAdminSection(user.role, user.modules, segments[1])
+    ) {
       router.replace('/(collaborator)');
     } else if (user && inCollaboratorGroup && user.role === 'admin') {
       router.replace('/(admin)');

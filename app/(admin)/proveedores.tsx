@@ -19,6 +19,7 @@ import SelectField from '@/components/admin/SelectField';
 import { gestionTabs } from '@/constants/adminTabs';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useSuppliers } from '@/context/SuppliersContext';
+import { useAuth } from '@/context/AuthContext';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 import { Proveedor } from '@/types';
 
@@ -71,6 +72,7 @@ const getInitial = (name: string) => name.trim().charAt(0).toUpperCase() || 'P';
 
 export default function ProveedoresScreen() {
   const { suppliers, addSupplier, updateSupplier, toggleSupplierStatus } = useSuppliers();
+  const { user } = useAuth();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isDesktop = width >= 1024;
@@ -237,7 +239,12 @@ export default function ProveedoresScreen() {
             Guarda a quién le compras y ten sus datos listos para cada compra.
           </Text>
 
-          <ModuleTabs items={gestionTabs('proveedores')} />
+          <ModuleTabs
+            items={gestionTabs('proveedores', {
+              isAdmin: user?.role === 'admin',
+              modules: user?.modules ?? [],
+            })}
+          />
 
           <AdminSummaryChips
             items={[

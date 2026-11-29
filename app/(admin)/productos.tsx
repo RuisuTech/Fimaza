@@ -619,7 +619,12 @@ export default function ProductosScreen() {
             Cada modelo se registra por talla, con su precio y su stock mínimo.
           </Text>
 
-          <ModuleTabs items={gestionTabs('productos')} />
+          <ModuleTabs
+            items={gestionTabs('productos', {
+              isAdmin: user?.role === 'admin',
+              modules: user?.modules ?? [],
+            })}
+          />
 
           <View style={[styles.columns, isDesktop && styles.columnsDesktop]}>
             <View style={[styles.formColumn, isDesktop && styles.formColumnDesktop]}>

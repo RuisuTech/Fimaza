@@ -14,7 +14,6 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { useActivity } from '@/context/ActivityContext';
-import { ADMIN } from '@/constants/adminTheme';
 import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 
 export type AdminNavKey =
@@ -26,21 +25,12 @@ export type AdminNavKey =
   | 'Reportes';
 
 const PALETTE = {
-  panel: ADMIN.heading,
-  active: ADMIN.active,
+  panel: '#0B2545',
+  active: '#255bb3',
   logo: '#3b82f6',
-  white: ADMIN.white,
+  white: '#ffffff',
   navText: 'rgba(255, 255, 255, 0.78)',
 };
-
-const NAV_LINKS: { label: AdminNavKey; route: string }[] = [
-  { label: 'Inicio', route: '/(admin)' },
-  { label: 'Gestión', route: '/(admin)/usuarios' },
-  { label: 'Ventas', route: '/(admin)/ventas/carrito' },
-  { label: 'Compras', route: '/(admin)/compras/pedidos' },
-  { label: 'Almacén', route: '/(admin)/almacen/guia-salida' },
-  { label: 'Reportes', route: '/(admin)/reportes/ventas' },
-];
 
 interface AdminTopNavProps {
   active: AdminNavKey;
@@ -65,6 +55,35 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
           ? 'Jefe de Ventas'
           : 'Vendedor';
 
+  const modules = user?.modules ?? [];
+  const isAdmin = user?.role === 'admin';
+  const gestionRoute = isAdmin
+    ? '/(admin)/usuarios'
+    : modules.includes('Ventas')
+      ? '/(admin)/clientes'
+      : modules.includes('Compras')
+        ? '/(admin)/proveedores'
+        : '/(admin)/productos';
+
+  const navItems: { label: AdminNavKey; route: string }[] = [
+    { label: 'Inicio', route: isAdmin ? '/(admin)' : '/(collaborator)' },
+    ...(isAdmin || modules.length > 0
+      ? [{ label: 'Gestión' as AdminNavKey, route: gestionRoute }]
+      : []),
+    ...(isAdmin || modules.includes('Ventas')
+      ? [{ label: 'Ventas' as AdminNavKey, route: '/(admin)/ventas/carrito' }]
+      : []),
+    ...(isAdmin || modules.includes('Compras')
+      ? [{ label: 'Compras' as AdminNavKey, route: '/(admin)/compras/pedidos' }]
+      : []),
+    ...(isAdmin || modules.includes('Almacen')
+      ? [{ label: 'Almacén' as AdminNavKey, route: '/(admin)/almacen/guia-salida' }]
+      : []),
+    ...(isAdmin || modules.includes('Ventas')
+      ? [{ label: 'Reportes' as AdminNavKey, route: '/(admin)/reportes/ventas' }]
+      : []),
+  ];
+
   const handleLogout = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (user) log(Number(user.id) || 0, 'LOGOUT', 'Cerró sesión');
@@ -78,7 +97,7 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
     router.replace(route as any);
   };
 
-  const navLinks = NAV_LINKS.map(link => {
+  const navLinks = navItems.map(link => {
     const isActive = link.label === active;
     return (
       <TouchableOpacity
