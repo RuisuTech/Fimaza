@@ -56,7 +56,9 @@ export default function GuiaEntradaScreen() {
   }, [nextGuide]);
 
   const selectedOrder =
-    orders.find(order => String(order.id) === orderId) ?? orders[0];
+    orders.find(order => String(order.id) === orderId) ??
+    orders.find(order => orderDetails.some(detail => detail.id_orden === order.id)) ??
+    orders[0];
   const provider = suppliers.find(item => item.id === selectedOrder?.id_proveedor);
   const selectedOrderDetails = orderDetails.filter(
     detail => detail.id_orden === selectedOrder?.id,
