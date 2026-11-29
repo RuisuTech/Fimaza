@@ -62,6 +62,14 @@ export default function CollaboratorHome() {
     modules: [],
   };
 
+  const moduleLabels: Record<string, string> = {
+    Ventas: 'Ventas',
+    Compras: 'Compras',
+    Almacen: 'Almacén',
+  };
+  const assignedModules = (user?.modules ?? []).map(module => moduleLabels[module] ?? module);
+  const modules = assignedModules.length > 0 ? assignedModules : roleView.modules;
+
   return (
     <View style={styles.page}>
       <AdminTopNav active="Inicio" hideLinks />
@@ -90,9 +98,9 @@ export default function CollaboratorHome() {
             <Text style={styles.cardTitle}>{roleView.title}</Text>
             <Text style={styles.cardText}>{roleView.text}</Text>
 
-            {roleView.modules.length > 0 ? (
+            {modules.length > 0 ? (
               <View style={styles.moduleList}>
-                {roleView.modules.map(moduleName => (
+                {modules.map(moduleName => (
                   <View key={moduleName} style={styles.moduleItem}>
                     <Ionicons name="ellipse-outline" size={12} color={PALETTE.active} />
                     <Text style={styles.moduleText}>{moduleName}</Text>

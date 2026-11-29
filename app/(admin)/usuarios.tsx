@@ -54,7 +54,8 @@ const PALETTE = {
 const CARD_SHADOW = ADMIN_SHADOW;
 
 type FormData = {
-  fullName: string;
+  nombres: string;
+  apellidos: string;
   dni: string;
   usuario: string;
   email: string;
@@ -65,7 +66,8 @@ type FormData = {
 };
 
 const EMPTY_FORM: FormData = {
-  fullName: '',
+  nombres: '',
+  apellidos: '',
   dni: '',
   usuario: '',
   email: '',
@@ -94,17 +96,6 @@ const EMPTY_POLICY: SecurityPolicy = {
   max_failed_attempts: 3,
   lockout_minutes: 15,
   password_change_days: 90,
-};
-
-const splitFullName = (fullName: string) => {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) {
-    return { nombres: fullName.trim(), apellidos: '' };
-  }
-  return {
-    nombres: parts.slice(0, -1).join(' '),
-    apellidos: parts[parts.length - 1],
-  };
 };
 
 const getCuenta = (employee: Empleado) =>
@@ -361,7 +352,8 @@ export default function UsuariosScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setEditingEmployee(employee);
     setForm({
-      fullName: `${employee.nombres} ${employee.apellidos}`.trim(),
+      nombres: employee.nombres,
+      apellidos: employee.apellidos,
       dni: employee.documento_identidad,
       usuario: getCuenta(employee),
       email: employee.email ?? '',
@@ -377,9 +369,12 @@ export default function UsuariosScreen() {
   };
 
   const handleSave = async () => {
-    if (!form.fullName.trim() || !form.dni.trim()) {
+    const nombres = form.nombres.trim();
+    const apellidos = form.apellidos.trim();
+
+    if (!nombres || !apellidos || !form.dni.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showAlert('error', 'Datos incompletos', 'Completa nombres, DNI y usuario.');
+      showAlert('error', 'Datos incompletos', 'Completa nombres, apellidos, DNI y usuario.');
       return;
     }
 
@@ -401,7 +396,6 @@ export default function UsuariosScreen() {
       return;
     }
 
-    const { nombres, apellidos } = splitFullName(form.fullName);
     const takenUsernames = employees
       .filter(employee => employee.id !== editingEmployee?.id)
       .map(employee => employee.usuario ?? employee.email?.split('@')[0] ?? '');
@@ -495,7 +489,7 @@ export default function UsuariosScreen() {
         log(
           user.employeeId,
           'EMPLOYEE_UPDATED',
-          `Empleado "${form.fullName.trim()}" actualizado`,
+          `Empleado "${`${nombres} ${apellidos}`.trim()}" actualizado`,
         );
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -523,7 +517,7 @@ export default function UsuariosScreen() {
         log(
           user.employeeId,
           'EMPLOYEE_CREATED',
-          `Empleado "${form.fullName.trim()}" creado`,
+          `Empleado "${`${nombres} ${apellidos}`.trim()}" creado`,
         );
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -700,17 +694,31 @@ export default function UsuariosScreen() {
                     </View>
                   </View>
 
-                  <View>
-                    <Text style={styles.label}>Nombres y apellidos</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={form.fullName}
-                      onChangeText={value => setForm(prev => ({ ...prev, fullName: value }))}
-                      placeholder="Ej. María José Pérez"
-                      placeholderTextColor={PALETTE.textMuted}
-                      underlineColorAndroid="transparent"
-                      selectionColor={PALETTE.active}
-                    />
+                  <View style={styles.rowTwo}>
+                    <View style={styles.rowHalf}>
+                      <Text style={styles.label}>Nombres</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={form.nombres}
+                        onChangeText={value => setForm(prev => ({ ...prev, nombres: value }))}
+                        placeholder="Ej. María José"
+                        placeholderTextColor={PALETTE.textMuted}
+                        underlineColorAndroid="transparent"
+                        selectionColor={PALETTE.active}
+                      />
+                    </View>
+                    <View style={styles.rowHalf}>
+                      <Text style={styles.label}>Apellidos</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={form.apellidos}
+                        onChangeText={value => setForm(prev => ({ ...prev, apellidos: value }))}
+                        placeholder="Ej. Pérez"
+                        placeholderTextColor={PALETTE.textMuted}
+                        underlineColorAndroid="transparent"
+                        selectionColor={PALETTE.active}
+                      />
+                    </View>
                   </View>
 
                   <View>
