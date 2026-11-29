@@ -277,6 +277,11 @@ test('critical transactional flows persist and keep stock consistent', async () 
     expect(audits.count).toBeGreaterThan(0);
   } finally {
     await admin.from('auditoria_sesion').delete().ilike('detalle', `%${suffix}%`);
+    for (const id of Object.values(created)) {
+      if (id) {
+        await admin.from('auditoria_sesion').delete().ilike('detalle', `%"id":${id}%`);
+      }
+    }
     await cleanup(admin, created, productId, variantId, inventoryId);
     await admin.auth.signOut();
   }
