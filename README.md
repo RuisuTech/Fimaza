@@ -435,6 +435,12 @@ e2e/                Pruebas Playwright
 - `app_errors` registra errores del cliente y solo lo leen administradores.
 - Repositorio privado obligatorio.
 
+## Excepciones documentadas (Sprint 1)
+
+- **Usuarios semilla**: `admin` y `vendedor` no siguen la regla de nombre de usuario (inicial del primer nombre + inicial del apellido paterno, máximo 8) porque son cuentas creadas antes de aplicar la regla. Se conservan para no romper el acceso. Las cuentas nuevas se validan en la UI y en la Edge Function `admin-create-employee`.
+- **Motor de base de datos**: el runtime usa PostgreSQL (Supabase), aunque el AC de FIM-3 menciona MySQL. El modelo físico MySQL 8 se entrega en `database/mysql_schema.sql`.
+- **Bloqueo de login**: el bloqueo tras 3 intentos se apoya en RPCs `security definer` (`pre_login_check`, `register_failed_login`, `reset_login_attempts`) orquestados por el cliente.
+
 ## Pendientes conocidos
 
 - Probar una restauración real de backup.
