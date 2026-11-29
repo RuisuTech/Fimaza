@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   Platform,
   ScrollView,
@@ -12,48 +12,35 @@ interface TableScrollViewProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
 }
 
-type ScrollableNode = HTMLElement & {
-  getScrollableNode?: () => HTMLElement;
-};
-
 export default function TableScrollView({
   children,
   contentContainerStyle,
 }: TableScrollViewProps) {
-  const ref = useRef<ScrollView>(null);
+  const handleWheel = (event: any) => {
+    const node = event.currentTarget as HTMLElement | null;
+    if (!node || typeof node.scrollWidth !== 'number') return;
+    if (node.scrollWidth <= node.clientWidth + 1) return;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
 
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    const atStart = node.scrollLeft <= 0 && event.deltaY < 0;
+    const atEnd =
+      node.scrollLeft + node.clientWidth >= node.scrollWidth - 1 && event.deltaY > 0;
+    if (atStart || atEnd) return;
 
-    const instance = ref.current as unknown as ScrollableNode | null;
-    const node = instance?.getScrollableNode?.() ?? instance;
-    if (!node || typeof node.addEventListener !== 'function') return;
+    node.scrollLeft += event.deltaY;
+    event.preventDefault();
+  };
 
-    const handleWheel = (event: WheelEvent) => {
-      if (node.scrollWidth <= node.clientWidth + 1) return;
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-
-      const atStart = node.scrollLeft <= 0 && event.deltaY < 0;
-      const atEnd =
-        node.scrollLeft + node.clientWidth >= node.scrollWidth - 1 && event.deltaY > 0;
-      if (atStart || atEnd) return;
-
-      node.scrollLeft += event.deltaY;
-      event.preventDefault();
-    };
-
-    node.addEventListener('wheel', handleWheel, { passive: false });
-    return () => node.removeEventListener('wheel', handleWheel);
-  }, []);
+  const webProps = Platform.OS === 'web' ? { onWheel: handleWheel } : {};
 
   return (
     <ScrollView
-      ref={ref}
       horizontal
       showsHorizontalScrollIndicator
       nestedScrollEnabled
       contentContainerStyle={contentContainerStyle}
       style={styles.scroll}
+      {...(webProps as any)}
     >
       {children}
     </ScrollView>
