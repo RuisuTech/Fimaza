@@ -120,7 +120,7 @@ export default function ChangePasswordScreen() {
                 style={[styles.input, styles.passwordInput]}
                 value={password}
                 onChangeText={setPassword}
-                placeholder="Mín. 8, 1 mayúscula, 1 número y 1 especial"
+                placeholder="Nueva contraseña"
                 placeholderTextColor={ADMIN.textMuted}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -139,6 +139,10 @@ export default function ChangePasswordScreen() {
               </TouchableOpacity>
             </View>
           </View>
+
+          <Text style={styles.helper}>
+            Mínimo 8 caracteres, una mayúscula, un número y un carácter especial.
+          </Text>
 
           <View style={styles.field}>
             <Text style={styles.label}>Confirmar contraseña</Text>
@@ -253,6 +257,13 @@ const styles = StyleSheet.create({
     color: ADMIN.active,
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semibold,
+  },
+  helper: {
+    color: ADMIN.textMuted,
+    fontSize: FontSize.xs,
+    lineHeight: 17,
+    marginTop: -Spacing.sm,
+    marginBottom: Spacing.lg,
   },
   label: {
     color: ADMIN.text,
