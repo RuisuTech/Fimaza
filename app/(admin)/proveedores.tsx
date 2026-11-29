@@ -14,6 +14,7 @@ import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
 import AdminSummaryChips from '@/components/AdminSummaryChips';
 import ModuleTabs from '@/components/admin/ModuleTabs';
+import TableScrollView from '@/components/admin/TableScrollView';
 import SelectField from '@/components/admin/SelectField';
 import { gestionTabs } from '@/constants/adminTabs';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
@@ -397,7 +398,7 @@ export default function ProveedoresScreen() {
                     />
                   </View>
 
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <TableScrollView>
                     <View style={styles.table}>
                       <View style={styles.tableHeader}>
                         <Text style={[styles.th, styles.colProveedor]}>Proveedor</Text>
@@ -536,7 +537,7 @@ export default function ProveedoresScreen() {
                         ))
                       )}
                     </View>
-                  </ScrollView>
+                  </TableScrollView>
                 </View>
               </View>
             </View>

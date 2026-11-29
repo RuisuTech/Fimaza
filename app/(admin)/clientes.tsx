@@ -17,6 +17,7 @@ import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
 import AdminSummaryChips from '@/components/AdminSummaryChips';
 import ModuleTabs from '@/components/admin/ModuleTabs';
+import TableScrollView from '@/components/admin/TableScrollView';
 import { gestionTabs } from '@/constants/adminTabs';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useClients } from '@/context/ClientsContext';
@@ -624,7 +625,7 @@ export default function ClientesScreen() {
                     </View>
                   </View>
 
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <TableScrollView>
                     <View style={styles.table}>
                       <View style={styles.tableHeader}>
                         <Text style={[styles.th, styles.colCodigo]}>Código</Text>
@@ -776,7 +777,7 @@ export default function ClientesScreen() {
                         })
                       )}
                     </View>
-                  </ScrollView>
+                  </TableScrollView>
                 </View>
               </View>
             </View>

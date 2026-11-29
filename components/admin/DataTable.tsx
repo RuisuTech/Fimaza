@@ -1,7 +1,8 @@
 import React, { ReactNode } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { ADMIN } from '@/constants/adminTheme';
 import { BorderRadius, FontSize, FontWeight } from '@/constants/theme';
+import TableScrollView from '@/components/admin/TableScrollView';
 
 export interface DataTableColumn<T> {
   key: string;
@@ -27,12 +28,7 @@ export default function DataTable<T>({
   emptyText = 'Sin registros',
 }: DataTableProps<T>) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator
-      nestedScrollEnabled
-      contentContainerStyle={styles.scrollContent}
-    >
+    <TableScrollView contentContainerStyle={styles.scrollContent}>
       <View style={[styles.table, { minWidth }]}>
         <View style={styles.header}>
           {columns.map(column => (
@@ -74,7 +70,7 @@ export default function DataTable<T>({
           ))
         )}
       </View>
-    </ScrollView>
+    </TableScrollView>
   );
 }
 

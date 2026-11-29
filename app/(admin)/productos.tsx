@@ -16,6 +16,7 @@ import * as Haptics from 'expo-haptics';
 import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
 import ModuleTabs from '@/components/admin/ModuleTabs';
+import TableScrollView from '@/components/admin/TableScrollView';
 import { gestionTabs } from '@/constants/adminTabs';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useProducts } from '@/context/ProductsContext';
@@ -870,7 +871,7 @@ export default function ProductosScreen() {
                     </View>
                   </View>
 
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <TableScrollView>
                     <View style={styles.table}>
                       <View style={styles.tableHeader}>
                         <Text style={[styles.th, styles.colCodigo]}>Código</Text>
@@ -1021,7 +1022,7 @@ export default function ProductosScreen() {
                         })
                       )}
                     </View>
-                  </ScrollView>
+                  </TableScrollView>
 
                   <Text style={styles.tableFooter}>
                     {'El stock marcado como "reponer" llegó al mínimo configurado.'}

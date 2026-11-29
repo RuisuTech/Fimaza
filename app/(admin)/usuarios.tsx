@@ -17,6 +17,7 @@ import AdminTopNav from '@/components/AdminTopNav';
 import AlertModal from '@/components/AlertModal';
 import AdminSummaryChips from '@/components/AdminSummaryChips';
 import ModuleTabs from '@/components/admin/ModuleTabs';
+import TableScrollView from '@/components/admin/TableScrollView';
 import { gestionTabs } from '@/constants/adminTabs';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
 import { useUsers } from '@/context/UsersContext';
@@ -771,7 +772,7 @@ export default function UsuariosScreen() {
                     />
                   </View>
 
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <TableScrollView>
                     <View style={styles.table}>
                       <View style={styles.tableHeader}>
                         <Text style={[styles.th, styles.colUser]}>Usuario</Text>
@@ -904,7 +905,7 @@ export default function UsuariosScreen() {
                         ))
                       )}
                     </View>
-                  </ScrollView>
+                  </TableScrollView>
 
                   <Text style={styles.tableFooter}>
                     Puedes desactivar o eliminar usuarios. Un usuario inactivo no puede iniciar
