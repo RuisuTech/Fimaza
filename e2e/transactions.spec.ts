@@ -182,7 +182,7 @@ test('critical transactional flows persist and keep stock consistent', async () 
         {
           variant_id: variantId,
           cantidad_esperada: 1,
-          cantidad_recibida: 0,
+          cantidad_recibida: 1,
         },
       ],
     });

@@ -170,6 +170,7 @@ export interface GuiaSalida {
   fecha: string;
   motivo: string;
   referencia?: string;
+  destinatario?: string;
   id_empleado: number;
   estado: string;
   detalles?: GuiaSalidaDetalle[];

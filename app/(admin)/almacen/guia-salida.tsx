@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import AdminPage from '@/components/admin/AdminPage';
 import AdminCard from '@/components/admin/AdminCard';
@@ -26,10 +27,11 @@ interface ExitLine {
 }
 
 export default function GuiaSalidaScreen() {
+  const router = useRouter();
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
   const { user } = useAuth();
-  const { exitGuides, createExitGuide } = useWarehouse();
+  const { exitGuides, createExitGuide, refresh } = useWarehouse();
   const { products, variants, inventory } = useProducts();
   const { tallas } = useCatalogs();
 
@@ -72,8 +74,16 @@ export default function GuiaSalidaScreen() {
       showAlert('warning', 'Datos incompletos', 'Selecciona producto, talla y cantidad.');
       return;
     }
-    if (!selectedInventory || selectedInventory.stock_actual < quantity) {
-      showAlert('warning', 'Stock insuficiente', `Disponible: ${selectedInventory?.stock_actual ?? 0}.`);
+
+    const existing = lines.find(line => line.variantId === selectedVariant.id);
+    const total = (existing?.cantidad ?? 0) + quantity;
+
+    if (!selectedInventory || total > selectedInventory.stock_actual) {
+      showAlert(
+        'warning',
+        'Stock insuficiente',
+        `Disponible: ${selectedInventory?.stock_actual ?? 0}.`,
+      );
       return;
     }
     Haptics.selectionAsync();
@@ -124,7 +134,7 @@ export default function GuiaSalidaScreen() {
           accessibilityLabel={`Quitar ${line.producto}`}
           hitSlop={6}
         >
-          <Text style={S.linkDanger}>Quitar</Text>
+          <Text style={S.linkDanger}>Eliminar</Text>
         </TouchableOpacity>
       ),
     },
@@ -142,16 +152,30 @@ export default function GuiaSalidaScreen() {
           <AdminCard title="Cabecera de la guía">
             <View style={S.row}>
               <TextField label="N° de guía" value={guide} onChangeText={setGuide} style={S.field} />
-              <TextField label="Fecha" value={date} onChangeText={setDate} style={S.field} />
+              <TextField label="Fecha de emisión" value={date} onChangeText={setDate} style={S.field} />
               <SelectField
                 label="Motivo"
                 value={reason}
                 options={[
                   { label: 'Venta', value: 'Venta' },
-                  { label: 'Transferencia', value: 'Transferencia' },
-                  { label: 'Ajuste', value: 'Ajuste' },
+                  { label: 'Traslado', value: 'Traslado' },
+                  { label: 'Devolución', value: 'Devolución' },
                 ]}
                 onChange={setReason}
+                style={S.field}
+              />
+            </View>
+            <View style={S.row}>
+              <TextField
+                label="Responsable"
+                value={user?.name ?? '—'}
+                editable={false}
+                style={S.field}
+              />
+              <TextField
+                label="Estado"
+                value="Emitida"
+                editable={false}
                 style={S.field}
               />
             </View>
@@ -191,7 +215,7 @@ export default function GuiaSalidaScreen() {
                 keyboardType="number-pad"
                 style={S.fieldSmall}
               />
-              <AdminButton label="Agregar" icon="add" onPress={addLine} style={styles.addButton} />
+              <AdminButton label="+ Agregar producto" icon="add" onPress={addLine} style={styles.addButton} />
             </View>
             <Text style={S.helpText}>Stock disponible: {selectedInventory?.stock_actual ?? 0}.</Text>
             <DataTable
@@ -219,10 +243,14 @@ export default function GuiaSalidaScreen() {
               La guía descuenta stock cuando se emite. Revisa las tallas antes de confirmar.
             </Text>
             <AdminButton
-              label="Emitir guía de salida"
+              label="Grabar guía de salida"
               icon="arrow-up-circle-outline"
               fullWidth
               onPress={async () => {
+                if (date > new Date().toISOString().slice(0, 10)) {
+                  showAlert('error', 'Fecha inválida', 'La fecha no puede ser futura.');
+                  return;
+                }
                 if (lines.length === 0) {
                   showAlert('warning', 'Guía vacía', 'Agrega al menos un producto.');
                   return;
@@ -251,10 +279,20 @@ export default function GuiaSalidaScreen() {
               }}
             />
             <AdminButton
-              label="Cancelar"
+              label="Nuevo"
               variant="secondary"
               fullWidth
-              onPress={() => setLines([])}
+              onPress={() => {
+                setLines([]);
+                setReference('');
+              }}
+            />
+            <AdminButton label="Listar" variant="secondary" fullWidth onPress={() => void refresh()} />
+            <AdminButton
+              label="Retornar"
+              variant="secondary"
+              fullWidth
+              onPress={() => router.back()}
             />
           </AdminCard>
         </View>

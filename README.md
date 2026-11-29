@@ -14,9 +14,9 @@ El sistema está operativo para uso interno/admin con estas vistas:
 - Login y recuperación de contraseña.
 - Panel principal.
 - Gestión: Usuarios, Clientes, Productos y Proveedores.
-- Ventas: Carrito con búsqueda, cambio de cantidad, descuento y boleta PDF.
+- Ventas: Carrito con búsqueda, cambio de cantidad, descuento y boleta PDF; guías de salida con cliente/destinatario, impresión y anulación.
 - Reportes: Reporte de ventas y exportación CSV.
-- Almacén: Guía de salida, guía de entrada, inventario y faltantes.
+- Almacén: Guía de salida, guía de entrada con validación contra la orden, inventario y faltantes.
 - Compras: Pedidos, cotizaciones multilínea, notificación a proveedor, orden de compra (Emitida/Recibida/Anulada) y facturas.
 - Colaboradores: pantalla de “Módulos en preparación”.
 
@@ -111,6 +111,7 @@ Migraciones en `supabase/migrations/`:
 - `module_permissions`: `has_module`, RLS y RPCs por módulo para Ventas, Compras y Almacén.
 - `sales_discount`: descuento en ventas, precio vigente validado en servidor y stock acumulado por variante.
 - `purchases_block`: cotizaciones editables/multilínea, proveedor activo, órdenes aceptadas, estado Anulada y escritura de compras por módulo.
+- `warehouse_guides`: destinatario en guías, guía de salida de ventas, edición de cabecera, anulación con reposición de stock y validaciones de entrada.
 
 El esquema SQL Server original queda como referencia en `database/`. El modelo físico equivalente en MySQL 8 para la entrega académica está en `database/mysql_schema.sql` (el runtime usa PostgreSQL/Supabase).
 
@@ -270,6 +271,9 @@ erDiagram
 - `update_quote`
 - `create_order_from_quote`
 - `create_invoice`
+- `create_sales_exit_guide`
+- `update_exit_guide_header`
+- `cancel_exit_guide`
 
 Estas funciones actualizan cabecera, detalle, stock y movimientos dentro de una sola transacción. El stock se bloquea con `FOR UPDATE`.
 

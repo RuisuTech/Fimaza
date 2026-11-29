@@ -31,6 +31,17 @@ export function gestionTabs(
   });
 }
 
+export function ventasTabs(active: 'carrito' | 'guia-salida'): ModuleTab[] {
+  return [
+    { label: 'Carrito', route: '/(admin)/ventas/carrito', active: active === 'carrito' },
+    {
+      label: 'Guías de salida',
+      route: '/(admin)/ventas/guia-salida',
+      active: active === 'guia-salida',
+    },
+  ];
+}
+
 export function comprasTabs(
   active: 'pedidos' | 'cotizaciones' | 'orden' | 'facturas',
 ): ModuleTab[] {

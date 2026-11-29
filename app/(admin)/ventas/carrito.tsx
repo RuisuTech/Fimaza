@@ -9,6 +9,7 @@ import SelectField from '@/components/admin/SelectField';
 import DataTable, { DataTableColumn } from '@/components/admin/DataTable';
 import AlertModal from '@/components/AlertModal';
 import { adminScreenStyles as S } from '@/constants/adminStyles';
+import { ventasTabs } from '@/constants/adminTabs';
 import { ADMIN } from '@/constants/adminTheme';
 import { useAdminLayout } from '@/hooks/useAdminLayout';
 import { useAdminAlert } from '@/hooks/useAdminAlert';
@@ -315,6 +316,7 @@ export default function CarritoScreen() {
       active="Ventas"
       title="Carrito de compras"
       subtitle="Arma la venta, selecciona al cliente y genera la boleta."
+      tabs={ventasTabs('carrito')}
     >
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
         <View style={[S.col65, styles.stack]}>

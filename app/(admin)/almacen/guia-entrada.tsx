@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import AdminPage from '@/components/admin/AdminPage';
 import AdminCard from '@/components/admin/AdminCard';
 import AdminButton from '@/components/admin/AdminButton';
@@ -12,6 +13,7 @@ import { almacenTabs } from '@/constants/adminTabs';
 import { adminScreenStyles as S } from '@/constants/adminStyles';
 import { useAdminLayout } from '@/hooks/useAdminLayout';
 import { useAdminAlert } from '@/hooks/useAdminAlert';
+import { useAuth } from '@/context/AuthContext';
 import { useCatalogs } from '@/context/CatalogsContext';
 import { useProducts } from '@/context/ProductsContext';
 import { usePurchases } from '@/context/PurchasesContext';
@@ -27,19 +29,25 @@ interface EntryLine {
   recibido: number;
 }
 
+const today = () => new Date().toISOString().slice(0, 10);
+
 export default function GuiaEntradaScreen() {
+  const router = useRouter();
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, closeAlert } = useAdminAlert();
+  const { user } = useAuth();
   const { orders, orderDetails } = usePurchases();
-  const { entryGuides, createEntryGuide } = useWarehouse();
+  const { entryGuides, createEntryGuide, refresh } = useWarehouse();
   const { products, variants } = useProducts();
   const { tallas } = useCatalogs();
   const { suppliers } = useSuppliers();
 
   const nextGuide = `GE-${String(entryGuides.length + 1).padStart(4, '0')}`;
   const [guide, setGuide] = useState(nextGuide);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(today());
+  const [orderQuery, setOrderQuery] = useState('');
   const [orderId, setOrderId] = useState('');
+  const [entryVariantId, setEntryVariantId] = useState('');
   const [observations, setObservations] = useState('');
   const [lines, setLines] = useState<EntryLine[]>([]);
 
@@ -48,36 +56,67 @@ export default function GuiaEntradaScreen() {
   }, [nextGuide]);
 
   const selectedOrder =
-    orders.find(order => String(order.id) === orderId) ??
-    orders.find(order => orderDetails.some(detail => detail.id_orden === order.id)) ??
-    orders[0];
+    orders.find(order => String(order.id) === orderId) ?? orders[0];
   const provider = suppliers.find(item => item.id === selectedOrder?.id_proveedor);
-  const orderOptions = orders.map(order => ({
-    label: `${order.numero} · ${suppliers.find(item => item.id === order.id_proveedor)?.razon_social ?? 'Proveedor'}`,
-    value: String(order.id),
-  }));
+  const selectedOrderDetails = orderDetails.filter(
+    detail => detail.id_orden === selectedOrder?.id,
+  );
 
-  useEffect(() => {
-    if (!selectedOrder) {
-      setLines([]);
+  const orderOptions = orders
+    .filter(order => {
+      const query = orderQuery.trim().toLowerCase();
+      if (!query) return true;
+      const name =
+        suppliers.find(item => item.id === order.id_proveedor)?.razon_social ?? '';
+      return (
+        order.numero.toLowerCase().includes(query) ||
+        name.toLowerCase().includes(query)
+      );
+    })
+    .map(order => ({
+      label: `${order.numero} · ${
+        suppliers.find(item => item.id === order.id_proveedor)?.razon_social ?? 'Proveedor'
+      }`,
+      value: String(order.id),
+    }));
+
+  const entryOptions = selectedOrderDetails.map(detail => {
+    const variant = variants.find(item => item.id === detail.id_variante);
+    const product = products.find(item => item.id === variant?.id_producto);
+    const size = tallas.find(talla => talla.id === variant?.id_talla)?.numero_talla ?? '—';
+    return {
+      label: `${product?.nombre ?? 'Producto'} · T${size} · esperado ${detail.cantidad}`,
+      value: String(detail.id),
+    };
+  });
+
+  const addEntryLine = () => {
+    const detail = selectedOrderDetails.find(item => String(item.id) === entryVariantId);
+    if (!detail) {
+      showAlert('warning', 'Datos incompletos', 'Selecciona un producto de la orden.');
       return;
     }
-    const details = orderDetails.filter(item => item.id_orden === selectedOrder.id);
-    setLines(
-      details.map(detail => {
-        const variant = variants.find(item => item.id === detail.id_variante);
-        const product = products.find(item => item.id === variant?.id_producto);
-        return {
-          id: `entry-${detail.id}`,
-          variantId: detail.id_variante,
-          producto: product?.nombre ?? 'Producto',
-          talla: tallas.find(talla => talla.id === variant?.id_talla)?.numero_talla ?? '—',
-          esperado: detail.cantidad,
-          recibido: detail.cantidad,
-        };
-      }),
-    );
-  }, [selectedOrder, orderDetails, products, variants, tallas]);
+    const id = `entry-${detail.id}`;
+    if (lines.some(line => line.id === id)) {
+      showAlert('info', 'Ya agregado', 'Ese producto ya está en la recepción.');
+      return;
+    }
+
+    const variant = variants.find(item => item.id === detail.id_variante);
+    const product = products.find(item => item.id === variant?.id_producto);
+    setLines(previous => [
+      ...previous,
+      {
+        id,
+        variantId: detail.id_variante,
+        producto: product?.nombre ?? 'Producto',
+        talla: tallas.find(talla => talla.id === variant?.id_talla)?.numero_talla ?? '—',
+        esperado: detail.cantidad,
+        recibido: detail.cantidad,
+      },
+    ]);
+    setEntryVariantId('');
+  };
 
   const summary = useMemo(() => {
     const expected = lines.reduce((sum, line) => sum + line.esperado, 0);
@@ -147,7 +186,7 @@ export default function GuiaEntradaScreen() {
     <AdminPage
       active="Almacén"
       title="Guía de entrada"
-      subtitle="Confirma la mercadería recibida y registra diferencias."
+      subtitle="Selecciona la orden, agrega productos y registra lo recibido."
       tabs={almacenTabs('guia-entrada')}
     >
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
@@ -161,29 +200,76 @@ export default function GuiaEntradaScreen() {
                 onChangeText={setDate}
                 style={S.field}
               />
-              <SelectField
-                label="Orden de compra"
-                value={orderId || (selectedOrder ? String(selectedOrder.id) : '')}
-                options={orderOptions}
-                onChange={setOrderId}
-                placeholder="Selecciona orden"
-                style={S.fieldWide}
+              <TextField
+                label="Buscar OC"
+                value={orderQuery}
+                onChangeText={setOrderQuery}
+                placeholder="N° o proveedor"
+                style={S.field}
               />
             </View>
-            <TextField
-              label="Proveedor"
-              value={provider?.razon_social ?? 'Sin proveedor'}
-              editable={false}
+            <SelectField
+              label="Orden de compra"
+              value={orderId || (selectedOrder ? String(selectedOrder.id) : '')}
+              options={orderOptions}
+              onChange={value => {
+                setOrderId(value);
+                setLines([]);
+                setEntryVariantId('');
+              }}
+              placeholder="Selecciona orden"
             />
+            <View style={S.row}>
+              <TextField
+                label="Proveedor"
+                value={provider?.razon_social ?? 'Sin proveedor'}
+                editable={false}
+                style={S.field}
+              />
+              <TextField
+                label="Fecha de emisión"
+                value={selectedOrder?.fecha ?? '—'}
+                editable={false}
+                style={S.field}
+              />
+              <TextField
+                label="Responsable"
+                value={user?.name ?? '—'}
+                editable={false}
+                style={S.field}
+              />
+              <TextField
+                label="Estado"
+                value="Registrada"
+                editable={false}
+                style={S.field}
+              />
+            </View>
           </AdminCard>
 
           <AdminCard title="Mercadería recibida">
+            <View style={S.row}>
+              <SelectField
+                label="Producto de la orden"
+                value={entryVariantId}
+                options={entryOptions}
+                onChange={setEntryVariantId}
+                placeholder="Selecciona producto"
+                style={S.fieldWide}
+              />
+              <AdminButton
+                label="+ Agregar producto"
+                icon="add"
+                onPress={addEntryLine}
+                style={styles.addButton}
+              />
+            </View>
             <DataTable
               columns={columns}
               rows={lines}
               keyExtractor={line => line.id}
               minWidth={600}
-              emptyText="Selecciona una orden con detalle."
+              emptyText="Agrega productos de la orden seleccionada."
             />
           </AdminCard>
         </View>
@@ -222,8 +308,16 @@ export default function GuiaEntradaScreen() {
                   showAlert('warning', 'Sin orden', 'No hay una orden de compra seleccionada.');
                   return;
                 }
+                if (date > today()) {
+                  showAlert('error', 'Fecha inválida', 'La fecha no puede ser futura.');
+                  return;
+                }
                 if (lines.length === 0) {
-                  showAlert('warning', 'Sin mercadería', 'La orden no tiene detalle.');
+                  showAlert('warning', 'Sin mercadería', 'Agrega al menos un producto.');
+                  return;
+                }
+                if (summary.received === 0) {
+                  showAlert('warning', 'Sin recepción', 'Debes recibir al menos un producto.');
                   return;
                 }
                 const result = await createEntryGuide({
@@ -242,6 +336,7 @@ export default function GuiaEntradaScreen() {
                   showAlert('error', 'No se pudo registrar', result.error ?? 'Error al guardar.');
                   return;
                 }
+                setLines([]);
                 showAlert(
                   summary.incomplete > 0 ? 'warning' : 'success',
                   summary.incomplete > 0 ? 'Entrada con diferencias' : 'Entrada registrada',
@@ -250,10 +345,22 @@ export default function GuiaEntradaScreen() {
               }}
             />
             <AdminButton
-              label="Cancelar"
+              label="Nuevo"
               variant="secondary"
               fullWidth
-              onPress={() => setLines(previous => previous.map(line => ({ ...line, recibido: 0 })))}
+              onPress={() => {
+                setLines([]);
+                setOrderId('');
+                setEntryVariantId('');
+                setObservations('');
+              }}
+            />
+            <AdminButton label="Listar" variant="secondary" fullWidth onPress={() => void refresh()} />
+            <AdminButton
+              label="Retornar"
+              variant="secondary"
+              fullWidth
+              onPress={() => router.back()}
             />
           </AdminCard>
         </View>
@@ -273,5 +380,9 @@ export default function GuiaEntradaScreen() {
 const styles = StyleSheet.create({
   stack: {
     gap: 20,
+  },
+  addButton: {
+    minWidth: 160,
+    height: 44,
   },
 });
