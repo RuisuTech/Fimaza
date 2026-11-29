@@ -107,6 +107,7 @@ Migraciones en `supabase/migrations/`:
 - `employee_table_grants`: privilegios RLS para el perfil de empleados y eliminación de `password_hash`.
 - `sprint1_gaps`: campos de proveedores/clientes/productos, `stock_maximo`, bloqueo de login y ajuste de inventario con movimiento.
 - `normalize_clientes`: consolida el modelo de clientes (nombres/apellidos/dirección/RUC/DNI/tipo) y elimina columnas legado.
+- `accounts_security`: fecha de creación y permisos por módulo en empleados, rol Jefe de Ventas, políticas configurables y auditoría de cuentas.
 
 El esquema SQL Server original queda como referencia en `database/`. El modelo físico equivalente en MySQL 8 para la entrega académica está en `database/mysql_schema.sql` (el runtime usa PostgreSQL/Supabase).
 
@@ -285,7 +286,10 @@ Las tablas de ventas, compras, almacén y auditoría son solo para administrador
 - Bloqueo temporal de 15 minutos tras 3 intentos fallidos (`login_attempts`).
 - Sesión persistida en AsyncStorage.
 - Perfil vinculado por `empleados.auth_user_id`.
-- Redirección por rol: Administrador, Vendedor y Almacenero.
+- Redirección por rol: Administrador, Vendedor, Almacenero y Jefe de Ventas.
+- Permisos por módulo (Ventas, Compras, Almacén) asignables por usuario.
+- Políticas configurables: intentos fallidos máximos, minutos de bloqueo y días de cambio de contraseña.
+- Auditoría en `auditoria_sesion` de login/logout y operaciones de cuentas/políticas.
 - Recuperación de contraseña con enlace por correo.
 
 ### Edge Functions

@@ -21,9 +21,10 @@ interface CreateEmployeeInput {
   apellidos: string;
   documento_identidad: string;
   usuario: string;
-  email?: string;
+  email: string;
   password: string;
   estado: boolean;
+  modulos: string[];
 }
 
 interface UsersContextType {
@@ -64,6 +65,8 @@ function mapEmployee(row: any): Empleado {
     usuario: row.usuario ?? undefined,
     email: row.email ?? undefined,
     estado: Boolean(row.estado),
+    created_at: row.created_at ?? undefined,
+    modulos: Array.isArray(row.modulos) ? row.modulos : [],
   };
 }
 
@@ -76,7 +79,9 @@ export function UsersProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase
         .from('empleados')
-        .select('id, id_cargo, nombres, apellidos, documento_identidad, usuario, email, estado')
+        .select(
+          'id, id_cargo, nombres, apellidos, documento_identidad, usuario, email, estado, created_at, modulos',
+        )
         .order('id', { ascending: true });
       if (error) throw error;
       setEmployees((data ?? []).map(mapEmployee));
@@ -128,6 +133,7 @@ export function UsersProvider({ children }: { children: ReactNode }) {
           email: data.email,
           password: data.password,
           estado: data.estado,
+          modulos: data.modulos,
         },
       },
     );
@@ -153,6 +159,8 @@ export function UsersProvider({ children }: { children: ReactNode }) {
       usuario: employee.usuario ?? data.usuario,
       email: employee.email ?? data.email,
       estado: Boolean(employee.estado),
+      created_at: employee.created_at ?? undefined,
+      modulos: Array.isArray(employee.modulos) ? employee.modulos : data.modulos,
     };
 
     setEmployees(previous => [...previous, newEmployee]);
@@ -164,7 +172,6 @@ export function UsersProvider({ children }: { children: ReactNode }) {
     updates: Partial<Empleado>,
     password?: string,
   ): Promise<MutationResult> => {
-    const current = employees.find(employee => employee.id === id);
     const payload: Record<string, unknown> = { employee_id: id };
 
     const fields: (keyof Empleado)[] = [
@@ -173,7 +180,6 @@ export function UsersProvider({ children }: { children: ReactNode }) {
       'apellidos',
       'documento_identidad',
       'usuario',
-      'email',
       'estado',
     ];
 
@@ -181,15 +187,10 @@ export function UsersProvider({ children }: { children: ReactNode }) {
       if (field in updates) payload[field] = updates[field] ?? null;
     }
 
-    if (password) payload.password = password;
+    if (updates.email) payload.email = updates.email.trim().toLowerCase();
+    if (updates.modulos) payload.modulos = updates.modulos;
 
-    if (
-      updates.email &&
-      current &&
-      updates.email.trim().toLowerCase() !== (current.email ?? '').toLowerCase()
-    ) {
-      payload.email = updates.email.trim().toLowerCase();
-    }
+    if (password) payload.password = password;
 
     const { error: functionError } = await supabase.functions.invoke(
       'admin-update-employee',

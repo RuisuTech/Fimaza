@@ -41,8 +41,14 @@ Deno.serve(async req => {
     const employeeId = Number(body.employee_id);
     const email = body.email ? String(body.email).trim().toLowerCase() : undefined;
     const password = body.password ? String(body.password) : undefined;
+    const modulos = Array.isArray(body.modulos)
+      ? body.modulos.filter((item: unknown) => typeof item === 'string')
+      : undefined;
 
     if (!employeeId) return json({ error: 'Falta employee_id' }, 400);
+    if (body.id_cargo !== undefined && ![1, 2, 3, 4].includes(Number(body.id_cargo))) {
+      return json({ error: 'Cargo inválido' }, 400);
+    }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: 'Correo inválido' }, 400);
     }
@@ -96,6 +102,7 @@ Deno.serve(async req => {
       if (field in body) profileUpdates[field] = body[field];
     }
     if (email) profileUpdates.email = email;
+    if (modulos) profileUpdates.modulos = modulos;
 
     if (Object.keys(profileUpdates).length > 0) {
       const { error: updateError } = await adminClient
@@ -104,6 +111,11 @@ Deno.serve(async req => {
         .eq('id', employeeId);
       if (updateError) return json({ error: updateError.message }, 400);
     }
+
+    await callerClient.rpc('log_audit', {
+      p_tipo_accion: 'EMPLEADO_ACTUALIZADO',
+      p_detalle: `Usuario ${employeeId} actualizado`,
+    });
 
     return json({ success: true });
   } catch (_error) {

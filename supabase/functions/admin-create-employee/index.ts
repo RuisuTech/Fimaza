@@ -55,6 +55,9 @@ Deno.serve(async req => {
     const usuario = String(body.usuario ?? '').trim().toLowerCase();
     const idCargo = Number(body.id_cargo);
     const estado = body.estado !== false;
+    const modulos = Array.isArray(body.modulos)
+      ? body.modulos.filter((item: unknown) => typeof item === 'string')
+      : [];
 
     if (!email || !password || !nombres || !apellidos || !documento || !usuario) {
       return json({ error: 'Faltan datos obligatorios' }, 400);
@@ -91,7 +94,7 @@ Deno.serve(async req => {
         400,
       );
     }
-    if (![1, 2, 3].includes(idCargo)) {
+    if (![1, 2, 3, 4].includes(idCargo)) {
       return json({ error: 'Cargo inválido' }, 400);
     }
 
@@ -123,14 +126,22 @@ Deno.serve(async req => {
         usuario,
         email,
         estado,
+        modulos,
       })
-      .select('id, nombres, apellidos, documento_identidad, usuario, email, id_cargo, estado, auth_user_id')
+      .select(
+        'id, nombres, apellidos, documento_identidad, usuario, email, id_cargo, estado, created_at, modulos, auth_user_id',
+      )
       .single();
 
     if (profileError) {
       await adminClient.auth.admin.deleteUser(authData.user.id);
       return json({ error: profileError.message }, 400);
     }
+
+    await callerClient.rpc('log_audit', {
+      p_tipo_accion: 'EMPLEADO_CREADO',
+      p_detalle: `Usuario ${usuario} creado (${email})`,
+    });
 
     return json({ employee }, 201);
   } catch (_error) {

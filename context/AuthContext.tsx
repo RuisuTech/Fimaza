@@ -26,6 +26,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const roleForCargo = (idCargo: number): User['role'] => {
   if (idCargo === 1) return 'admin';
   if (idCargo === 3) return 'almacenero';
+  if (idCargo === 4) return 'jefe_ventas';
   return 'vendedor';
 };
 
@@ -60,6 +61,12 @@ async function getMyProfile(): Promise<Empleado | null> {
   };
 }
 
+async function getMyModules(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('get_my_permisos');
+  if (error) return [];
+  return Array.isArray(data) ? (data as string[]) : [];
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -77,7 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         return;
       }
-      setUser(buildSessionUser(profile));
+      const modules = await getMyModules();
+      setUser({ ...buildSessionUser(profile), modules });
     } catch {
       setUser(null);
     } finally {
@@ -178,11 +186,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const sessionUser = buildSessionUser(profile);
-    setUser(sessionUser);
-    return { success: true, user: sessionUser };
+    const modules = await getMyModules();
+    const nextUser = { ...sessionUser, modules };
+    void supabase.rpc('log_audit', {
+      p_tipo_accion: 'LOGIN',
+      p_detalle: `Inicio de sesión (${nextUser.role})`,
+    });
+    setUser(nextUser);
+    return { success: true, user: nextUser };
   };
 
   const logout = async () => {
+    void supabase.rpc('log_audit', {
+      p_tipo_accion: 'LOGOUT',
+      p_detalle: 'Cierre de sesión',
+    });
     await supabase.auth.signOut();
     setUser(null);
   };

@@ -74,6 +74,12 @@ Deno.serve(async req => {
       .eq('id', employeeId);
 
     if (deleteError) return json({ error: deleteError.message }, 400);
+
+    await callerClient.rpc('log_audit', {
+      p_tipo_accion: 'EMPLEADO_ELIMINADO',
+      p_detalle: `Usuario ${employeeId} eliminado`,
+    });
+
     return json({ success: true });
   } catch (_error) {
     return json({ error: 'Error interno al eliminar el usuario' }, 500);

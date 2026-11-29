@@ -41,6 +41,12 @@ const ROLE_VIEWS: Record<
     text: 'Como almacenero tendrás acceso a inventario, guías de entrada y guías de salida.',
     modules: ['Inventario', 'Guía de entrada', 'Guía de salida'],
   },
+  jefe_ventas: {
+    label: 'Jefe de Ventas',
+    title: 'Módulos de ventas',
+    text: 'Como Jefe de Ventas tendrás acceso a ventas, clientes, productos y reportes.',
+    modules: ['Ventas', 'Clientes', 'Productos', 'Reportes'],
+  },
 };
 
 export default function CollaboratorHome() {

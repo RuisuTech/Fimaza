@@ -75,6 +75,8 @@ export interface Empleado {
   usuario?: string;
   email?: string;
   estado: boolean;
+  created_at?: string;
+  modulos?: string[];
   // Resolved
   cargo?: Cargo;
 }

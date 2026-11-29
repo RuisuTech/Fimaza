@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Modal,
   useWindowDimensions,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -20,6 +20,7 @@ import ModuleTabs from '@/components/admin/ModuleTabs';
 import TableScrollView from '@/components/admin/TableScrollView';
 import { gestionTabs } from '@/constants/adminTabs';
 import { ADMIN, ADMIN_SHADOW } from '@/constants/adminTheme';
+import { supabase } from '@/lib/supabase';
 import { useUsers } from '@/context/UsersContext';
 import { useCatalogs } from '@/context/CatalogsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -60,6 +61,7 @@ type FormData = {
   password: string;
   id_cargo: number;
   estado: boolean;
+  modulos: string[];
 };
 
 const EMPTY_FORM: FormData = {
@@ -70,6 +72,28 @@ const EMPTY_FORM: FormData = {
   password: '',
   id_cargo: 2,
   estado: true,
+  modulos: ['Ventas'],
+};
+
+const MODULES = ['Ventas', 'Compras', 'Almacen'] as const;
+
+const defaultModulesForCargo = (idCargo: number): string[] => {
+  if (idCargo === 1) return ['Ventas', 'Compras', 'Almacen'];
+  if (idCargo === 3) return ['Almacen'];
+  if (idCargo === 4) return ['Ventas', 'Compras'];
+  return ['Ventas'];
+};
+
+interface SecurityPolicy {
+  max_failed_attempts: number;
+  lockout_minutes: number;
+  password_change_days: number;
+}
+
+const EMPTY_POLICY: SecurityPolicy = {
+  max_failed_attempts: 3,
+  lockout_minutes: 15,
+  password_change_days: 90,
 };
 
 const splitFullName = (fullName: string) => {
@@ -183,6 +207,7 @@ export default function UsuariosScreen() {
   const { cargos } = useCatalogs();
   const { user } = useAuth();
   const { log } = useActivity();
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isDesktop = width >= 1024;
@@ -207,6 +232,69 @@ export default function UsuariosScreen() {
     showCancel?: boolean;
     confirmText?: string;
   }>({ visible: false, type: 'error', title: '', message: '' });
+
+  const [policy, setPolicy] = useState<SecurityPolicy>(EMPTY_POLICY);
+  const [policySaving, setPolicySaving] = useState(false);
+
+  const loadPolicy = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('security_policies')
+      .select('max_failed_attempts, lockout_minutes, password_change_days')
+      .eq('id', 1)
+      .single();
+    if (error || !data) return;
+    setPolicy({
+      max_failed_attempts: Number(data.max_failed_attempts ?? 3),
+      lockout_minutes: Number(data.lockout_minutes ?? 15),
+      password_change_days: Number(data.password_change_days ?? 90),
+    });
+  }, []);
+
+  useEffect(() => {
+    if (user?.role === 'admin') void loadPolicy();
+  }, [user, loadPolicy]);
+
+  const toggleModulo = (modulo: string) => {
+    Haptics.selectionAsync();
+    setForm(prev => ({
+      ...prev,
+      modulos: prev.modulos.includes(modulo)
+        ? prev.modulos.filter(item => item !== modulo)
+        : [...prev.modulos, modulo],
+    }));
+  };
+
+  const handleSavePolicy = async () => {
+    if (
+      policy.max_failed_attempts < 1 ||
+      policy.max_failed_attempts > 20 ||
+      policy.lockout_minutes < 1 ||
+      policy.lockout_minutes > 1440 ||
+      policy.password_change_days < 0 ||
+      policy.password_change_days > 3650
+    ) {
+      showAlert(
+        'error',
+        'Valores inválidos',
+        'Intentos: 1-20, bloqueo: 1-1440 min, cambio de contraseña: 0-3650 días.',
+      );
+      return;
+    }
+
+    setPolicySaving(true);
+    const { error } = await supabase.rpc('update_security_policies', {
+      p_max_failed_attempts: policy.max_failed_attempts,
+      p_lockout_minutes: policy.lockout_minutes,
+      p_password_change_days: policy.password_change_days,
+    });
+    setPolicySaving(false);
+
+    if (error) {
+      showAlert('error', 'No se pudo guardar', error.message);
+      return;
+    }
+    showAlert('success', 'Políticas actualizadas', 'La configuración de seguridad se guardó.');
+  };
 
   const roleOptions = useMemo(
     () =>
@@ -280,6 +368,10 @@ export default function UsuariosScreen() {
       password: '',
       id_cargo: employee.id_cargo,
       estado: employee.estado,
+      modulos:
+        employee.modulos && employee.modulos.length > 0
+          ? employee.modulos
+          : defaultModulesForCargo(employee.id_cargo),
     });
     setShowPassword(false);
   };
@@ -347,7 +439,7 @@ export default function UsuariosScreen() {
 
     const email = form.email.trim().toLowerCase();
 
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showAlert('error', 'Correo inválido', 'Ingresa un correo electrónico válido.');
       return;
@@ -384,9 +476,10 @@ export default function UsuariosScreen() {
         apellidos,
         documento_identidad: form.dni.trim(),
         usuario,
-        email: email || undefined,
+        email,
         id_cargo: form.id_cargo,
         estado: form.estado,
+        modulos: form.modulos,
       };
       const result = await updateEmployee(
         editingEmployee.id,
@@ -414,9 +507,10 @@ export default function UsuariosScreen() {
         apellidos,
         documento_identidad: form.dni.trim(),
         usuario,
-        email: email || undefined,
+        email,
         password: form.password,
         estado: form.estado,
+        modulos: form.modulos,
       });
 
       if (!result.success) {
@@ -577,6 +671,35 @@ export default function UsuariosScreen() {
                     contraseña; el perfil, el rol y el estado se guardan aquí.
                   </Text>
 
+                  <View style={styles.rowTwo}>
+                    <View style={styles.rowHalf}>
+                      <Text style={styles.label}>Código de usuario</Text>
+                      <TextInput
+                        style={[styles.input, styles.inputReadonly]}
+                        value={editingEmployee ? String(editingEmployee.id) : ''}
+                        editable={false}
+                        placeholder="Se asigna al guardar"
+                        placeholderTextColor={PALETTE.textMuted}
+                        underlineColorAndroid="transparent"
+                      />
+                    </View>
+                    <View style={styles.rowHalf}>
+                      <Text style={styles.label}>Fecha de creación</Text>
+                      <TextInput
+                        style={[styles.input, styles.inputReadonly]}
+                        value={
+                          editingEmployee?.created_at
+                            ? new Date(editingEmployee.created_at).toLocaleString('es-PE')
+                            : ''
+                        }
+                        editable={false}
+                        placeholder="Se asigna al guardar"
+                        placeholderTextColor={PALETTE.textMuted}
+                        underlineColorAndroid="transparent"
+                      />
+                    </View>
+                  </View>
+
                   <View>
                     <Text style={styles.label}>Nombres y apellidos</Text>
                     <TextInput
@@ -624,7 +747,7 @@ export default function UsuariosScreen() {
                   </View>
 
                   <View>
-                    <Text style={styles.label}>Correo (opcional)</Text>
+                    <Text style={styles.label}>Correo electrónico</Text>
                     <TextInput
                       style={styles.input}
                       value={form.email}
@@ -635,13 +758,12 @@ export default function UsuariosScreen() {
                       autoCapitalize="none"
                       autoCorrect={false}
                       maxLength={100}
-                      editable={!editingEmployee}
                       underlineColorAndroid="transparent"
                       selectionColor={PALETTE.active}
                     />
                     <Text style={styles.helpText}>
                       {editingEmployee
-                        ? 'El correo de acceso se cambia desde Supabase Auth.'
+                        ? 'Si cambias el correo se actualiza también en Supabase Auth.'
                         : 'También se usará para iniciar sesión.'}
                     </Text>
                   </View>
@@ -697,7 +819,11 @@ export default function UsuariosScreen() {
                             style={[styles.roleOption, isActive && styles.roleOptionActive]}
                             onPress={() => {
                               Haptics.selectionAsync();
-                              setForm(prev => ({ ...prev, id_cargo: option.value }));
+                              setForm(prev => ({
+                                ...prev,
+                                id_cargo: option.value,
+                                modulos: defaultModulesForCargo(option.value),
+                              }));
                             }}
                             activeOpacity={0.8}
                             accessibilityRole="radio"
@@ -719,6 +845,43 @@ export default function UsuariosScreen() {
                     </View>
                   </View>
 
+                  <View>
+                    <Text style={styles.label}>Permisos de módulos</Text>
+                    <View style={styles.moduleOptions}>
+                      {MODULES.map(modulo => {
+                        const checked = form.modulos.includes(modulo);
+                        return (
+                          <TouchableOpacity
+                            key={modulo}
+                            style={[
+                              styles.moduleOption,
+                              checked && styles.moduleOptionActive,
+                            ]}
+                            onPress={() => toggleModulo(modulo)}
+                            activeOpacity={0.8}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked }}
+                            accessibilityLabel={`Permiso ${modulo}`}
+                          >
+                            <Ionicons
+                              name={checked ? 'checkbox' : 'square-outline'}
+                              size={18}
+                              color={checked ? PALETTE.active : PALETTE.textMuted}
+                            />
+                            <Text
+                              style={[
+                                styles.moduleOptionText,
+                                checked && styles.moduleOptionTextActive,
+                              ]}
+                            >
+                              {modulo}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+
                   <SelectField
                     label="Estado"
                     value={form.estado}
@@ -732,18 +895,29 @@ export default function UsuariosScreen() {
                       onPress={handleSave}
                       activeOpacity={0.85}
                       accessibilityRole="button"
-                      accessibilityLabel="Guardar usuario"
+                      accessibilityLabel="Grabar usuario"
                     >
-                      <Text style={styles.saveButtonText}>Guardar usuario</Text>
+                      <Text style={styles.saveButtonText}>
+                        {editingEmployee ? 'Grabar cambios' : 'Grabar usuario'}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.clearButton}
                       onPress={handleClear}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel="Limpiar formulario"
+                      accessibilityLabel="Nuevo usuario"
                     >
-                      <Text style={styles.clearButtonText}>LIMPIAR</Text>
+                      <Text style={styles.clearButtonText}>NUEVO</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.clearButton}
+                      onPress={() => router.back()}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retornar"
+                    >
+                      <Text style={styles.clearButtonText}>RETORNAR</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -759,26 +933,39 @@ export default function UsuariosScreen() {
                 <View style={[styles.tableBody, isMobile && styles.tableBodyMobile]}>
                   <View style={styles.searchField}>
                     <Text style={styles.label}>Buscar</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={search}
-                      onChangeText={setSearch}
-                      placeholder="Nombre, DNI, usuario o correo"
-                      placeholderTextColor={PALETTE.textMuted}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      underlineColorAndroid="transparent"
-                      selectionColor={PALETTE.active}
-                    />
+                    <View style={styles.searchRow}>
+                      <TextInput
+                        style={[styles.input, styles.searchInput]}
+                        value={search}
+                        onChangeText={setSearch}
+                        placeholder="Nombre, DNI, usuario o correo"
+                        placeholderTextColor={PALETTE.textMuted}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        underlineColorAndroid="transparent"
+                        selectionColor={PALETTE.active}
+                      />
+                      <TouchableOpacity
+                        style={styles.listButton}
+                        onPress={() => setSearch('')}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Listar todos los usuarios"
+                      >
+                        <Text style={styles.listButtonText}>Listar</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
 
                   <TableScrollView>
                     <View style={styles.table}>
                       <View style={styles.tableHeader}>
+                        <Text style={[styles.th, styles.colCodigo]}>Código</Text>
                         <Text style={[styles.th, styles.colUser]}>Usuario</Text>
                         <Text style={[styles.th, styles.colDni]}>DNI</Text>
                         <Text style={[styles.th, styles.colCuenta]}>Cuenta</Text>
                         <Text style={[styles.th, styles.colRol]}>Rol</Text>
+                        <Text style={[styles.th, styles.colCreado]}>Creado</Text>
                         <Text style={[styles.th, styles.colEstado, styles.thCenter]}>
                           Estado
                         </Text>
@@ -807,6 +994,9 @@ export default function UsuariosScreen() {
                       ) : (
                         filteredEmployees.map(employee => (
                           <View key={employee.id} style={styles.tr}>
+                            <Text style={[styles.td, styles.colCodigo, styles.cellText]}>
+                              {String(employee.id)}
+                            </Text>
                             <View style={[styles.td, styles.colUser, styles.userCell]}>
                               <View style={styles.avatar}>
                                 <Text style={styles.avatarText}>
@@ -836,6 +1026,15 @@ export default function UsuariosScreen() {
                             </View>
                             <Text style={[styles.td, styles.colRol, styles.cellText]} numberOfLines={1}>
                               {getRoleLabel(employee.id_cargo)}
+                            </Text>
+
+                            <Text
+                              style={[styles.td, styles.colCreado, styles.cellText]}
+                              numberOfLines={1}
+                            >
+                              {employee.created_at
+                                ? new Date(employee.created_at).toLocaleDateString('es-PE')
+                                : '—'}
                             </Text>
 
                             <View style={[styles.td, styles.colEstado, styles.tdCenter]}>
@@ -913,6 +1112,83 @@ export default function UsuariosScreen() {
                   </Text>
                 </View>
               </View>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardHeaderText}>POLÍTICAS DE SEGURIDAD</Text>
+            </View>
+            <View style={[styles.formBody, isMobile && styles.formBodyMobile]}>
+              <Text style={styles.helpText}>
+                Configura el bloqueo por intentos fallidos y la vigencia del cambio de
+                contraseña. La contraseña debe tener al menos 8 caracteres, una mayúscula, un
+                número y un carácter especial.
+              </Text>
+              <View style={styles.rowTwo}>
+                <View style={styles.rowHalf}>
+                  <Text style={styles.label}>Intentos fallidos máximos</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={String(policy.max_failed_attempts)}
+                    onChangeText={value =>
+                      setPolicy(prev => ({
+                        ...prev,
+                        max_failed_attempts: Number(value.replace(/\D/g, '')) || 0,
+                      }))
+                    }
+                    keyboardType="number-pad"
+                    underlineColorAndroid="transparent"
+                    selectionColor={PALETTE.active}
+                  />
+                </View>
+                <View style={styles.rowHalf}>
+                  <Text style={styles.label}>Bloqueo (minutos)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={String(policy.lockout_minutes)}
+                    onChangeText={value =>
+                      setPolicy(prev => ({
+                        ...prev,
+                        lockout_minutes: Number(value.replace(/\D/g, '')) || 0,
+                      }))
+                    }
+                    keyboardType="number-pad"
+                    underlineColorAndroid="transparent"
+                    selectionColor={PALETTE.active}
+                  />
+                </View>
+              </View>
+              <View style={styles.rowTwo}>
+                <View style={styles.rowHalf}>
+                  <Text style={styles.label}>Cambio de contraseña (días)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={String(policy.password_change_days)}
+                    onChangeText={value =>
+                      setPolicy(prev => ({
+                        ...prev,
+                        password_change_days: Number(value.replace(/\D/g, '')) || 0,
+                      }))
+                    }
+                    keyboardType="number-pad"
+                    underlineColorAndroid="transparent"
+                    selectionColor={PALETTE.active}
+                  />
+                </View>
+              </View>
+              <TouchableOpacity
+                style={[styles.policySave, policySaving && styles.disabledButton]}
+                onPress={handleSavePolicy}
+                disabled={policySaving}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Guardar políticas de seguridad"
+              >
+                <Text style={styles.saveButtonText}>
+                  {policySaving ? 'Guardando...' : 'Guardar políticas'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -1042,6 +1318,19 @@ const styles = StyleSheet.create({
     color: PALETTE.text,
     backgroundColor: PALETTE.card,
   },
+  inputReadonly: {
+    backgroundColor: ADMIN.graySoft,
+    color: PALETTE.textMuted,
+  },
+  rowTwo: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+  },
+  rowHalf: {
+    flex: 1,
+    minWidth: 180,
+  },
   passwordRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1146,6 +1435,47 @@ const styles = StyleSheet.create({
   roleOptionTextActive: {
     color: PALETTE.white,
   },
+  moduleOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  moduleOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: PALETTE.inputBorder,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: PALETTE.card,
+    cursor: 'pointer',
+  },
+  moduleOptionActive: {
+    borderColor: PALETTE.active,
+    backgroundColor: ADMIN.activeSoft,
+  },
+  moduleOptionText: {
+    color: PALETTE.textMuted,
+    fontSize: 12,
+    fontWeight: FontWeight.semibold,
+  },
+  moduleOptionTextActive: {
+    color: PALETTE.active,
+  },
+  policySave: {
+    height: 44,
+    marginTop: 4,
+    backgroundColor: PALETTE.active,
+    borderRadius: BorderRadius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
   actionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1194,9 +1524,33 @@ const styles = StyleSheet.create({
   searchField: {
     marginBottom: 14,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+  },
+  listButton: {
+    height: 44,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: PALETTE.inputBorder,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: PALETTE.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+  },
+  listButtonText: {
+    color: PALETTE.active,
+    fontSize: 12,
+    fontWeight: FontWeight.bold,
+  },
   table: {
     width: '100%',
-    minWidth: 760,
+    minWidth: 980,
     borderWidth: 1,
     borderColor: PALETTE.cardBorder,
     borderRadius: BorderRadius.sm,
@@ -1247,7 +1601,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   colUser: {
-    flex: 2.3,
+    flex: 2.2,
+  },
+  colCodigo: {
+    flex: 0.9,
   },
   colDni: {
     flex: 0.9,
@@ -1257,6 +1614,9 @@ const styles = StyleSheet.create({
   },
   colRol: {
     flex: 1.1,
+  },
+  colCreado: {
+    flex: 1,
   },
   colEstado: {
     flex: 0.9,

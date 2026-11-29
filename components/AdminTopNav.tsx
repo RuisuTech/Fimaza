@@ -61,7 +61,9 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
       ? 'Administrador'
       : user?.role === 'almacenero'
         ? 'Almacenero'
-        : 'Vendedor';
+        : user?.role === 'jefe_ventas'
+          ? 'Jefe de Ventas'
+          : 'Vendedor';
 
   const handleLogout = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
