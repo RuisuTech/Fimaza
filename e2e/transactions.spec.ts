@@ -85,10 +85,13 @@ test('critical transactional flows persist and keep stock consistent', async () 
       p_client_id: 1,
       p_items: [{ variant_id: variantId, cantidad: 2, precio_unitario: 100 }],
       p_metodo_pago: 'efectivo',
+      p_descuento: 10,
     });
     expect(sale.error).toBeNull();
     created.sale = Number(sale.data.id);
-    expect(sale.data.total).toBe(236);
+    expect(Number(sale.data.subtotal)).toBe(200);
+    expect(Number(sale.data.descuento)).toBe(10);
+    expect(Number(sale.data.total)).toBe(224.2);
 
     let inventory = await admin
       .from('inventario')

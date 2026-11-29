@@ -40,11 +40,14 @@ export default function CarritoScreen() {
   const { createSale } = useSales();
 
   const [productId, setProductId] = useState('');
+  const [productQuery, setProductQuery] = useState('');
   const [variantId, setVariantId] = useState('');
   const [qty, setQty] = useState('1');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [clientQuery, setClientQuery] = useState('');
   const [clientId, setClientId] = useState<number | null>(null);
+  const [descuento, setDescuento] = useState('0');
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [lastSale, setLastSale] = useState<SaleReceiptData | null>(null);
 
   const selectedProduct = products.find(product => String(product.id) === productId);
@@ -54,10 +57,14 @@ export default function CarritoScreen() {
   const activeClients = clients.filter(client => client.estado);
   const selectedClient = activeClients.find(client => client.id === clientId) ?? activeClients[0];
 
-  const productOptions = products.map(product => ({
-    label: product.nombre,
-    value: String(product.id),
-  }));
+  const productOptions = products
+    .filter(product =>
+      product.nombre.toLowerCase().includes(productQuery.trim().toLowerCase()),
+    )
+    .map(product => ({
+      label: product.nombre,
+      value: String(product.id),
+    }));
   const sizeOptions = productVariants.map(variant => ({
     label: tallas.find(talla => talla.id === variant.id_talla)?.numero_talla ?? '—',
     value: String(variant.id),
@@ -74,9 +81,18 @@ export default function CarritoScreen() {
 
   const totals = useMemo(() => {
     const subtotal = cart.reduce((sum, line) => sum + line.qty * line.price, 0);
-    const igv = subtotal * 0.18;
-    return { subtotal, igv, total: subtotal + igv };
-  }, [cart]);
+    const rawDiscount = Number(descuento.replace(',', '.')) || 0;
+    const discount = Math.min(Math.max(rawDiscount, 0), subtotal);
+    const taxable = subtotal - discount;
+    const igv = taxable * 0.18;
+    return {
+      subtotal,
+      descuento: discount,
+      igv,
+      total: taxable + igv,
+      rawDiscount,
+    };
+  }, [cart, descuento]);
 
   const formatMoney = (value: number) => `S/ ${value.toFixed(2)}`;
 
@@ -86,8 +102,15 @@ export default function CarritoScreen() {
       showAlert('warning', 'Datos incompletos', 'Selecciona producto, talla y una cantidad válida.');
       return;
     }
-    if (!selectedInventory || selectedInventory.stock_actual < quantity) {
-      showAlert('warning', 'Stock insuficiente', `Solo hay ${selectedInventory?.stock_actual ?? 0} unidades.`);
+    const existingLine = cart.find(line => line.variantId === selectedVariant.id);
+    const totalQty = (existingLine?.qty ?? 0) + quantity;
+
+    if (!selectedInventory || totalQty > selectedInventory.stock_actual) {
+      showAlert(
+        'warning',
+        'Stock insuficiente',
+        `Solo hay ${selectedInventory?.stock_actual ?? 0} unidades.`,
+      );
       return;
     }
 
@@ -116,6 +139,101 @@ export default function CarritoScreen() {
     setQty('1');
   };
 
+  const changeQty = (line: CartLine, delta: number) => {
+    const stock =
+      inventory.find(item => item.id_variante === line.variantId)?.stock_actual ?? 0;
+    const next = line.qty + delta;
+
+    if (next <= 0) {
+      setCart(previous => previous.filter(item => item.id !== line.id));
+      return;
+    }
+
+    if (next > stock) {
+      showAlert(
+        'warning',
+        'Stock insuficiente',
+        `Solo hay ${stock} unidades de ${line.productName}.`,
+      );
+      return;
+    }
+
+    Haptics.selectionAsync();
+    setCart(previous =>
+      previous.map(item => (item.id === line.id ? { ...item, qty: next } : item)),
+    );
+  };
+
+  const openConfirm = () => {
+    if (cart.length === 0) {
+      showAlert('warning', 'Carrito vacío', 'Agrega al menos un producto.');
+      return;
+    }
+    if (!selectedClient) {
+      showAlert('warning', 'Cliente requerido', 'Registra un cliente antes de vender.');
+      return;
+    }
+    if (!user?.employeeId) {
+      showAlert('error', 'Sesión inválida', 'Vuelve a iniciar sesión.');
+      return;
+    }
+    if (totals.rawDiscount < 0 || totals.rawDiscount > totals.subtotal) {
+      showAlert(
+        'error',
+        'Descuento inválido',
+        'El descuento no puede ser negativo ni superar el subtotal.',
+      );
+      return;
+    }
+    setConfirmVisible(true);
+  };
+
+  const handleCreateSale = async () => {
+    setConfirmVisible(false);
+    if (!selectedClient || !user?.employeeId) return;
+
+    const result = await createSale({
+      clientId: selectedClient.id,
+      employeeId: user.employeeId,
+      descuento: totals.descuento,
+      items: cart.map(line => ({
+        variantId: line.variantId,
+        cantidad: line.qty,
+        precioUnitario: line.price,
+      })),
+    });
+
+    if (!result.success || !result.venta) {
+      showAlert('error', 'No se pudo generar', result.error ?? 'Error al guardar.');
+      return;
+    }
+
+    setLastSale({
+      comprobante: result.venta.comprobante ?? '',
+      fecha: new Date(result.venta.fecha).toLocaleString('es-PE'),
+      cliente: clientDisplayName(selectedClient),
+      documentoCliente: clientDocument(selectedClient),
+      items: cart.map(line => ({
+        producto: line.productName,
+        talla: line.size,
+        cantidad: line.qty,
+        precio: line.price,
+        subtotal: line.qty * line.price,
+      })),
+      subtotal: result.venta.subtotal,
+      descuento: result.venta.descuento ?? totals.descuento,
+      igv: result.venta.igv,
+      total: result.venta.total,
+    });
+    setCart([]);
+    setDescuento('0');
+    showAlert(
+      'success',
+      'Boleta generada',
+      `${result.venta.comprobante} · Total ${formatMoney(result.venta.total)}`,
+    );
+  };
+
   const columns: DataTableColumn<CartLine>[] = [
     {
       key: 'product',
@@ -133,9 +251,34 @@ export default function CarritoScreen() {
     {
       key: 'qty',
       label: 'Cant.',
-      flex: 0.7,
+      flex: 1.4,
       align: 'center',
-      render: line => <Text style={S.text}>{line.qty}</Text>,
+      render: line => (
+        <View style={styles.qtyEditor}>
+          <TouchableOpacity
+            style={styles.qtyButton}
+            onPress={() => changeQty(line, -1)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Disminuir cantidad de ${line.productName}`}
+          >
+            <Text style={styles.qtyButtonText}>−</Text>
+          </TouchableOpacity>
+          <Text style={styles.qtyValue}>{line.qty}</Text>
+          <TouchableOpacity
+            style={styles.qtyButton}
+            onPress={() => changeQty(line, 1)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Aumentar cantidad de ${line.productName}`}
+          >
+            <Text style={styles.qtyButtonText}>+</Text>
+          </TouchableOpacity>
+          <Text style={styles.qtyStock}>
+            /{inventory.find(item => item.id_variante === line.variantId)?.stock_actual ?? 0}
+          </Text>
+        </View>
+      ),
     },
     {
       key: 'price',
@@ -176,6 +319,13 @@ export default function CarritoScreen() {
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
         <View style={[S.col65, styles.stack]}>
           <AdminCard title="Agregar producto">
+            <TextField
+              label="Buscar producto"
+              value={productQuery}
+              onChangeText={setProductQuery}
+              placeholder="Modelo o código"
+              autoCapitalize="none"
+            />
             <View style={S.row}>
               <SelectField
                 label="Producto"
@@ -265,9 +415,20 @@ export default function CarritoScreen() {
           </AdminCard>
 
           <AdminCard title="Resumen de la venta">
+            <TextField
+              label="Descuento (S/)"
+              value={descuento}
+              onChangeText={setDescuento}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+            />
             <View style={S.summaryRow}>
               <Text style={S.summaryLabel}>Subtotal</Text>
               <Text style={S.summaryValue}>{formatMoney(totals.subtotal)}</Text>
+            </View>
+            <View style={S.summaryRow}>
+              <Text style={S.summaryLabel}>Descuento</Text>
+              <Text style={S.summaryValue}>- {formatMoney(totals.descuento)}</Text>
             </View>
             <View style={S.summaryRow}>
               <Text style={S.summaryLabel}>IGV 18%</Text>
@@ -282,55 +443,7 @@ export default function CarritoScreen() {
               label="Generar boleta"
               icon="receipt-outline"
               fullWidth
-              onPress={async () => {
-                if (cart.length === 0) {
-                  showAlert('warning', 'Carrito vacío', 'Agrega al menos un producto.');
-                  return;
-                }
-                if (!selectedClient) {
-                  showAlert('warning', 'Cliente requerido', 'Registra un cliente antes de vender.');
-                  return;
-                }
-                if (!user?.employeeId) {
-                  showAlert('error', 'Sesión inválida', 'Vuelve a iniciar sesión.');
-                  return;
-                }
-                const result = await createSale({
-                  clientId: selectedClient.id,
-                  employeeId: user.employeeId,
-                  items: cart.map(line => ({
-                    variantId: line.variantId,
-                    cantidad: line.qty,
-                    precioUnitario: line.price,
-                  })),
-                });
-                if (!result.success || !result.venta) {
-                  showAlert('error', 'No se pudo generar', result.error ?? 'Error al guardar.');
-                  return;
-                }
-                setLastSale({
-                  comprobante: result.venta.comprobante ?? '',
-                  fecha: new Date(result.venta.fecha).toLocaleString('es-PE'),
-                  cliente: clientDisplayName(selectedClient),
-                  documentoCliente: clientDocument(selectedClient),
-                  items: cart.map(line => ({
-                    producto: line.productName,
-                    talla: line.size,
-                    cantidad: line.qty,
-                    precio: line.price,
-                    subtotal: line.qty * line.price,
-                  })),
-                  subtotal: result.venta.subtotal,
-                  igv: result.venta.igv,
-                  total: result.venta.total,
-                });
-                setCart([]);
-                showAlert(
-                  'success',
-                  'Boleta generada',
-                  `${result.venta.comprobante} · Total ${formatMoney(result.venta.total)}`,
-                );
-              }}
+              onPress={openConfirm}
             />
             <AdminButton
               label="Vaciar carrito"
@@ -381,6 +494,19 @@ export default function CarritoScreen() {
       </View>
 
       <AlertModal
+        visible={confirmVisible}
+        type="warning"
+        title="Confirmar venta"
+        message={`Total a cobrar: ${formatMoney(totals.total)}${
+          totals.descuento > 0 ? ` (descuento ${formatMoney(totals.descuento)})` : ''
+        }`}
+        showCancel
+        confirmText="Confirmar venta"
+        onConfirm={handleCreateSale}
+        onClose={() => setConfirmVisible(false)}
+      />
+
+      <AlertModal
         visible={alert.visible}
         type={alert.type}
         title={alert.title}
@@ -408,5 +534,39 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 10,
     backgroundColor: ADMIN.card,
+  },
+  qtyEditor: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  qtyButton: {
+    width: 26,
+    height: 26,
+    borderWidth: 1,
+    borderColor: ADMIN.border,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ADMIN.card,
+    cursor: 'pointer',
+  },
+  qtyButtonText: {
+    color: ADMIN.text,
+    fontSize: 14,
+    fontWeight: 'bold',
+    lineHeight: 18,
+  },
+  qtyValue: {
+    minWidth: 20,
+    textAlign: 'center',
+    color: ADMIN.text,
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  qtyStock: {
+    color: ADMIN.textMuted,
+    fontSize: 10,
   },
 });

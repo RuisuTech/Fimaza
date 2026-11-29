@@ -14,7 +14,7 @@ El sistema está operativo para uso interno/admin con estas vistas:
 - Login y recuperación de contraseña.
 - Panel principal.
 - Gestión: Usuarios, Clientes, Productos y Proveedores.
-- Ventas: Carrito de compras y boleta PDF.
+- Ventas: Carrito con búsqueda, cambio de cantidad, descuento y boleta PDF.
 - Reportes: Reporte de ventas y exportación CSV.
 - Almacén: Guía de salida, guía de entrada, inventario y faltantes.
 - Compras: Pedidos, cotizaciones, orden de compra y facturas.
@@ -109,6 +109,7 @@ Migraciones en `supabase/migrations/`:
 - `normalize_clientes`: consolida el modelo de clientes (nombres/apellidos/dirección/RUC/DNI/tipo) y elimina columnas legado.
 - `accounts_security`: fecha de creación y permisos por módulo en empleados, rol Jefe de Ventas, políticas configurables y auditoría de cuentas.
 - `module_permissions`: `has_module`, RLS y RPCs por módulo para Ventas, Compras y Almacén.
+- `sales_discount`: descuento en ventas, precio vigente validado en servidor y stock acumulado por variante.
 
 El esquema SQL Server original queda como referencia en `database/`. El modelo físico equivalente en MySQL 8 para la entrega académica está en `database/mysql_schema.sql` (el runtime usa PostgreSQL/Supabase).
 
@@ -159,7 +160,7 @@ Reglas:
 
 | Tabla | Propósito |
 | --- | --- |
-| `ventas` | Cabecera: cliente, empleado, fecha, subtotal, IGV, total, comprobante |
+| `ventas` | Cabecera: cliente, empleado, fecha, subtotal, descuento, IGV, total, comprobante |
 | `venta_detalles` | Variante, cantidad, precio y subtotal |
 
 Estados permitidos: `Completada`, `Anulada`.

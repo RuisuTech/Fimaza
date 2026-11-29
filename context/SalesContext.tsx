@@ -14,6 +14,7 @@ interface CreateSaleInput {
   employeeId: number;
   items: SaleItem[];
   metodoPago?: string;
+  descuento?: number;
 }
 
 interface SaleResult {
@@ -39,6 +40,7 @@ function mapSale(row: any): Venta {
     id_empleado: Number(row.id_empleado),
     fecha: row.fecha,
     subtotal: Number(row.subtotal),
+    descuento: Number(row.descuento ?? 0),
     igv: Number(row.igv),
     total: Number(row.total),
     metodo_pago: row.metodo_pago,
@@ -107,6 +109,7 @@ export function SalesProvider({ children }: { children: ReactNode }) {
         precio_unitario: item.precioUnitario,
       })),
       p_metodo_pago: input.metodoPago ?? 'efectivo',
+      p_descuento: input.descuento ?? 0,
     });
 
     if (error) {

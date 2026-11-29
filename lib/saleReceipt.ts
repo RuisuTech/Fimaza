@@ -15,6 +15,7 @@ export interface SaleReceiptData {
   documentoCliente?: string;
   items: SaleReceiptItem[];
   subtotal: number;
+  descuento: number;
   igv: number;
   total: number;
 }
@@ -82,6 +83,7 @@ export function buildSaleReceiptHtml(data: SaleReceiptData): string {
         </table>
         <div class="totals">
           <div><span>Subtotal</span><strong>S/ ${data.subtotal.toFixed(2)}</strong></div>
+          ${data.descuento > 0 ? `<div><span>Descuento</span><strong>- S/ ${data.descuento.toFixed(2)}</strong></div>` : ''}
           <div><span>IGV 18%</span><strong>S/ ${data.igv.toFixed(2)}</strong></div>
           <div class="total"><span>Total</span><span>S/ ${data.total.toFixed(2)}</span></div>
         </div>

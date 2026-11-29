@@ -131,6 +131,7 @@ export interface Venta {
   id_empleado: number;
   fecha: string;
   subtotal: number;
+  descuento: number;
   igv: number;
   total: number;
   metodo_pago: string;
