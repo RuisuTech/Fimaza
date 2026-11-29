@@ -212,6 +212,14 @@ begin
   if p_motivo not in ('Venta', 'Traslado', 'Devolución') then
     raise exception 'Motivo inválido';
   end if;
+  if p_referencia is null or trim(p_referencia) = '' then
+    raise exception 'El documento de referencia es obligatorio';
+  end if;
+  if not exists (select 1 from public.ventas where comprobante = p_referencia)
+     and not exists (select 1 from public.pedidos_compra where numero = p_referencia)
+     and not exists (select 1 from public.ordenes_compra where numero = p_referencia) then
+    raise exception 'El documento de referencia no existe';
+  end if;
 
   update public.guias_salida
   set fecha = p_fecha,
