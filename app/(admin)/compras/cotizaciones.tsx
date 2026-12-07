@@ -19,6 +19,7 @@ import { useCatalogs } from '@/context/CatalogsContext';
 import { useProducts } from '@/context/ProductsContext';
 import { usePurchases } from '@/context/PurchasesContext';
 import { useSuppliers } from '@/context/SuppliersContext';
+import { useAuth } from '@/context/AuthContext';
 import { CotizacionCompra } from '@/types';
 
 const STATUS_TONES: Record<string, BadgeTone> = {
@@ -42,6 +43,7 @@ const defaultValidUntil = () =>
 
 export default function CotizacionesScreen() {
   const router = useRouter();
+  const { isAdmin } = useAuth();
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, showConfirm, closeAlert, confirmAlert } = useAdminAlert();
   const { suppliers } = useSuppliers();
@@ -427,7 +429,7 @@ export default function CotizacionesScreen() {
       active="Compras"
       title="Cotizaciones de compra"
       subtitle="Registra cotizaciones con varias líneas, acéptalas y conviértelas en orden."
-      tabs={comprasTabs('cotizaciones')}
+      tabs={comprasTabs('cotizaciones', { isAdmin })}
     >
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
         <View style={S.col40}>
@@ -526,7 +528,7 @@ export default function CotizacionesScreen() {
               <AdminButton
                 label="Volver"
                 variant="secondary"
-                onPress={() => router.back()}
+                onPress={() => router.replace('/(admin)/compras/pedidos' as any)}
               />
             </View>
           </AdminCard>

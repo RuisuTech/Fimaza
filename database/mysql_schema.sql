@@ -303,12 +303,60 @@ CREATE TABLE IF NOT EXISTS facturas_compra (
   id_proveedor BIGINT NOT NULL,
   fecha_emision DATE NOT NULL,
   fecha_vencimiento DATE NULL,
+  base_imponible DECIMAL(12,2) NOT NULL DEFAULT 0,
+  igv DECIMAL(12,2) NOT NULL DEFAULT 0,
   monto DECIMAL(12,2) NOT NULL,
   estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
   CONSTRAINT fk_factura_orden FOREIGN KEY (id_orden_compra) REFERENCES ordenes_compra(id),
   CONSTRAINT fk_factura_proveedor FOREIGN KEY (id_proveedor) REFERENCES proveedores(id),
-  CONSTRAINT uq_factura_numero UNIQUE (serie, numero),
+  CONSTRAINT uq_factura_proveedor_numero UNIQUE (id_proveedor, serie, numero),
   CONSTRAINT chk_factura_estado CHECK (estado IN ('Pendiente', 'Pagada', 'Vencida'))
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS factura_compra_detalles (
+  id BIGINT NOT NULL PRIMARY KEY,
+  id_factura BIGINT NOT NULL,
+  id_variante BIGINT NOT NULL,
+  cantidad INT NOT NULL,
+  precio_unitario DECIMAL(12,2) NOT NULL,
+  subtotal DECIMAL(12,2) NOT NULL,
+  CONSTRAINT fk_factura_detalle_factura FOREIGN KEY (id_factura) REFERENCES facturas_compra(id) ON DELETE CASCADE,
+  CONSTRAINT fk_factura_detalle_variante FOREIGN KEY (id_variante) REFERENCES producto_variantes(id),
+  CONSTRAINT chk_factura_detalle_cantidad CHECK (cantidad > 0),
+  CONSTRAINT chk_factura_detalle_precio CHECK (precio_unitario >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS backups (
+  id BIGINT NOT NULL PRIMARY KEY,
+  codigo VARCHAR(40) NOT NULL UNIQUE,
+  nombre_archivo VARCHAR(255) NOT NULL,
+  fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  tamano_bytes BIGINT NOT NULL DEFAULT 0,
+  ubicacion VARCHAR(255) NOT NULL DEFAULT 'Supabase · PostgreSQL (respaldo lógico)',
+  estado VARCHAR(20) NOT NULL DEFAULT 'Válido',
+  tipo VARCHAR(20) NOT NULL DEFAULT 'Manual',
+  checksum VARCHAR(64) NULL,
+  payload JSON NOT NULL,
+  created_by BIGINT NULL,
+  restored_at DATETIME NULL,
+  restored_by BIGINT NULL,
+  restore_detail TEXT NULL,
+  CONSTRAINT fk_backup_created_by FOREIGN KEY (created_by) REFERENCES empleados(id),
+  CONSTRAINT fk_backup_restored_by FOREIGN KEY (restored_by) REFERENCES empleados(id),
+  CONSTRAINT chk_backup_estado CHECK (estado IN ('Válido', 'Inválido', 'Restaurado', 'Error')),
+  CONSTRAINT chk_backup_tipo CHECK (tipo IN ('Manual', 'Automático', 'Importado'))
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS backup_policies (
+  id INT NOT NULL PRIMARY KEY DEFAULT 1,
+  frecuencia_horas INT NOT NULL DEFAULT 24,
+  retencion_dias INT NOT NULL DEFAULT 30,
+  activo BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_by BIGINT NULL,
+  CONSTRAINT fk_backup_policy_user FOREIGN KEY (updated_by) REFERENCES empleados(id),
+  CONSTRAINT chk_backup_frecuencia CHECK (frecuencia_horas BETWEEN 1 AND 168),
+  CONSTRAINT chk_backup_retencion CHECK (retencion_dias BETWEEN 1 AND 3650)
 ) ENGINE=InnoDB;
 
 -- Operación y auditoría

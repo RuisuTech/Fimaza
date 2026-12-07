@@ -48,7 +48,11 @@ function RootLayoutNav() {
     } else if (
       user &&
       inAdminGroup &&
-      !canAccessAdminSection(user.role, user.modules, segments[1])
+      !canAccessAdminSection(
+        user.role,
+        user.modules,
+        (segments as string[])[1],
+      )
     ) {
       router.replace('/(collaborator)');
     } else if (user && inCollaboratorGroup && user.role === 'admin') {

@@ -37,7 +37,7 @@ export default function GuiaSalidaScreen() {
 
   const [guide, setGuide] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [reason, setReason] = useState('Venta');
+  const [reason, setReason] = useState('Traslado');
   const [reference, setReference] = useState('');
   const [productId, setProductId] = useState('');
   const [variantId, setVariantId] = useState('');
@@ -147,8 +147,8 @@ export default function GuiaSalidaScreen() {
   return (
     <AdminPage
       active="Almacén"
-      title="Guía de salida"
-      subtitle="Registra la mercadería que sale del almacén."
+      title="Guía de salida por traslado"
+      subtitle="Registra salidas por traslado, devolución o ajuste de almacén. Para guías de venta usa Ventas → Guías de venta."
       tabs={almacenTabs('guia-salida')}
     >
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
@@ -294,7 +294,7 @@ export default function GuiaSalidaScreen() {
               fullWidth
               onPress={() => {
                 setDate(new Date().toISOString().slice(0, 10));
-                setReason('Venta');
+                setReason('Traslado');
                 setReference('');
                 setProductId('');
                 setVariantId('');
@@ -304,11 +304,19 @@ export default function GuiaSalidaScreen() {
               }}
             />
             <AdminButton label="Actualizar" variant="secondary" fullWidth onPress={() => void refresh()} />
+            {user?.modules?.includes('Ventas') ? (
+              <AdminButton
+                label="Ir a guías de venta"
+                variant="secondary"
+                fullWidth
+                onPress={() => router.replace('/(admin)/ventas/guia-salida' as any)}
+              />
+            ) : null}
             <AdminButton
               label="Volver"
               variant="secondary"
               fullWidth
-              onPress={() => router.back()}
+              onPress={() => router.replace('/(admin)/almacen/inventario' as any)}
             />
           </AdminCard>
         </View>

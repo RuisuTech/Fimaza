@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { ADMIN } from '@/constants/adminTheme';
 import { BorderRadius, FontSize, FontWeight, TouchTarget } from '@/constants/theme';
@@ -9,6 +10,7 @@ export interface ModuleTab {
   label: string;
   route: string;
   active: boolean;
+  icon?: keyof typeof Ionicons.glyphMap;
 }
 
 export default function ModuleTabs({ items }: { items: ModuleTab[] }) {
@@ -63,7 +65,16 @@ export default function ModuleTabs({ items }: { items: ModuleTab[] }) {
             accessibilityState={{ selected: item.active }}
             hitSlop={6}
           >
-            <Text style={[styles.label, item.active && styles.labelActive]}>{item.label}</Text>
+            <View style={styles.labelRow}>
+              {item.icon ? (
+                <Ionicons
+                  name={item.icon}
+                  size={15}
+                  color={item.active ? ADMIN.white : ADMIN.textMuted}
+                />
+              ) : null}
+              <Text style={[styles.label, item.active && styles.labelActive]}>{item.label}</Text>
+            </View>
           </TouchableOpacity>
         ))}
       </View>
@@ -99,6 +110,11 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: ADMIN.active,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   label: {
     color: ADMIN.textMuted,

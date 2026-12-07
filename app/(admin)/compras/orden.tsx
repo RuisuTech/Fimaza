@@ -16,6 +16,8 @@ import { useCatalogs } from '@/context/CatalogsContext';
 import { useProducts } from '@/context/ProductsContext';
 import { usePurchases } from '@/context/PurchasesContext';
 import { useSuppliers } from '@/context/SuppliersContext';
+import { useAuth } from '@/context/AuthContext';
+import { useWarehouse } from '@/context/WarehouseContext';
 import { exportPdf, escapeHtml } from '@/lib/export';
 import { OrdenCompra } from '@/types';
 
@@ -35,10 +37,21 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 };
 
 export default function OrdenCompraScreen() {
+  const { user, isAdmin } = useAuth();
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, showConfirm, closeAlert, confirmAlert } = useAdminAlert();
-  const { quotes, quoteDetails, orders, isLoading, createOrderFromQuote, updateOrderStatus } =
-    usePurchases();
+  const {
+    quotes,
+    quoteDetails,
+    orders,
+    orderDetails,
+    isLoading,
+    createOrderFromQuote,
+    updateOrderStatus,
+    refresh,
+  } = usePurchases();
+  const { createEntryGuide, nextGuideNumber, entryGuides } = useWarehouse();
+  const canReceiveStock = isAdmin || (user?.modules?.includes('Almacen') ?? false);
   const { suppliers } = useSuppliers();
   const { products, variants } = useProducts();
   const { tallas } = useCatalogs();
@@ -169,6 +182,65 @@ export default function OrdenCompraScreen() {
     }
   };
 
+  const receiveOrder = async (row: OrdenCompra) => {
+    if (entryGuides.some(guide => guide.id_orden_compra === row.id)) {
+      showAlert(
+        'info',
+        'Orden ya recibida',
+        `La orden ${row.numero} ya tiene una guía de entrada registrada.`,
+      );
+      return;
+    }
+
+    const details = orderDetails.filter(detail => detail.id_orden === row.id);
+    if (details.length === 0) {
+      showAlert(
+        'warning',
+        'Orden sin detalle',
+        'La orden no tiene líneas para ingresar al almacén.',
+      );
+      return;
+    }
+
+    const numero = await nextGuideNumber('entrada');
+    if (!numero) {
+      showAlert('error', 'Sin numeración', 'No se pudo obtener el número de guía de entrada.');
+      return;
+    }
+
+    const result = await createEntryGuide({
+      numero,
+      fecha: new Date().toISOString().slice(0, 10),
+      orderId: row.id,
+      providerId: row.id_proveedor,
+      observaciones: `Orden ${row.numero}`,
+      lines: details.map(detail => ({
+        variantId: detail.id_variante,
+        cantidadEsperada: detail.cantidad,
+        cantidadRecibida: detail.cantidad,
+      })),
+    });
+
+    if (!result.success) {
+      showAlert(
+        'error',
+        'No se pudo recibir la orden',
+        result.error ?? 'Error al actualizar el inventario.',
+      );
+      return;
+    }
+
+    await refresh();
+    showAlert(
+      'success',
+      'Orden recibida',
+      `Guía ${result.numero ?? numero} creada. El stock se actualizó con ${details.reduce(
+        (sum, detail) => sum + detail.cantidad,
+        0,
+      )} pares.`,
+    );
+  };
+
   const detailColumns: DataTableColumn<OrderDetail>[] = [
     {
       key: 'producto',
@@ -246,30 +318,46 @@ export default function OrdenCompraScreen() {
     {
       key: 'acciones',
       label: 'Acciones',
-      flex: 0.9,
+      flex: 1.5,
       align: 'center',
       render: row =>
         row.estado === 'Emitida' ? (
-          <AdminButton
-            label="Anular"
-            variant="danger"
-            size="sm"
-            onPress={() =>
-              showConfirm({
-                title: 'Anular orden',
-                message: `Se anulará la orden ${row.numero}. Esta acción no se puede deshacer.`,
-                confirmText: 'Anular',
-                onConfirm: async () => {
-                  const result = await updateOrderStatus(row.id, 'Anulada');
-                  if (!result.success) {
-                    showAlert('error', 'No se pudo anular', result.error ?? 'Error al guardar.');
-                    return;
-                  }
-                  showAlert('success', 'Orden anulada', `${row.numero} fue anulada.`);
-                },
-              })
-            }
-          />
+          <View style={styles.actions}>
+            {canReceiveStock ? (
+              <AdminButton
+                label="Recibir"
+                size="sm"
+                onPress={() =>
+                  showConfirm({
+                    title: 'Recibir orden en almacén',
+                    message: `Se registrará una guía de entrada con las líneas de la orden ${row.numero} y se actualizará el stock.`,
+                    confirmText: 'Recibir',
+                    onConfirm: () => receiveOrder(row),
+                  })
+                }
+              />
+            ) : null}
+            <AdminButton
+              label="Anular"
+              variant="danger"
+              size="sm"
+              onPress={() =>
+                showConfirm({
+                  title: 'Anular orden',
+                  message: `Se anulará la orden ${row.numero}. Esta acción no se puede deshacer.`,
+                  confirmText: 'Anular',
+                  onConfirm: async () => {
+                    const result = await updateOrderStatus(row.id, 'Anulada');
+                    if (!result.success) {
+                      showAlert('error', 'No se pudo anular', result.error ?? 'Error al guardar.');
+                      return;
+                    }
+                    showAlert('success', 'Orden anulada', `${row.numero} fue anulada.`);
+                  },
+                })
+              }
+            />
+          </View>
         ) : (
           <Text style={S.textMuted}>—</Text>
         ),
@@ -281,7 +369,7 @@ export default function OrdenCompraScreen() {
       active="Compras"
       title="Orden de compra"
       subtitle="Emite la orden y controla su recepción."
-      tabs={comprasTabs('orden')}
+      tabs={comprasTabs('orden', { isAdmin })}
     >
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
         <View style={[S.col70, styles.stack]}>
@@ -396,5 +484,11 @@ export default function OrdenCompraScreen() {
 const styles = StyleSheet.create({
   stack: {
     gap: 20,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
   },
 });

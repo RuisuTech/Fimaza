@@ -95,12 +95,114 @@ const MODULES: ModuleDef[] = [
   },
   {
     id: '08',
+    section: 'dashboards',
+    title: 'Dashboards',
+    description: 'Indicadores y gráficos de ventas, compras y almacén.',
+    route: '/(admin)/dashboards',
+  },
+  {
+    id: '09',
     section: 'reportes',
     title: 'Reportes',
-    description: 'Consulta el desempeño de las ventas.',
+    description: 'Reportes detallados de ventas, compras y almacén.',
     route: '/(admin)/reportes/ventas',
   },
+  {
+    id: '10',
+    section: 'respaldos',
+    title: 'Respaldos',
+    description: 'Genera, valida y restaura copias de seguridad.',
+    route: '/(admin)/respaldos',
+  },
 ];
+
+interface TaskDef {
+  id: string;
+  section: string;
+  title: string;
+  description: string;
+  route: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
+
+const QUICK_TASKS: TaskDef[] = [
+  {
+    id: 'registrar-venta',
+    section: 'ventas',
+    title: 'Registrar venta',
+    description: 'Cobra una boleta y emite la guía de salida.',
+    route: '/(admin)/ventas/carrito',
+    icon: 'cart-outline',
+  },
+  {
+    id: 'registrar-compra',
+    section: 'compras',
+    title: 'Registrar compra',
+    description: 'Crea pedidos y órdenes para tus proveedores.',
+    route: '/(admin)/compras/pedidos',
+    icon: 'bag-check-outline',
+  },
+  {
+    id: 'ver-inventario',
+    section: 'almacen',
+    title: 'Ver inventario',
+    description: 'Revisa stock, movimientos y faltantes.',
+    route: '/(admin)/almacen/inventario',
+    icon: 'cube-outline',
+  },
+  {
+    id: 'ver-reportes',
+    section: 'reportes',
+    title: 'Ver reportes',
+    description: 'Consulta el desempeño de ventas, compras y almacén.',
+    route: '/(admin)/reportes/ventas',
+    icon: 'document-text-outline',
+  },
+  {
+    id: 'ver-dashboards',
+    section: 'dashboards',
+    title: 'Ver dashboards',
+    description: 'Indicadores y gráficos del negocio en un vistazo.',
+    route: '/(admin)/dashboards',
+    icon: 'stats-chart-outline',
+  },
+  {
+    id: 'respaldos',
+    section: 'respaldos',
+    title: 'Respaldos',
+    description: 'Genera y restaura copias de seguridad.',
+    route: '/(admin)/respaldos',
+    icon: 'cloud-upload-outline',
+  },
+];
+
+interface QuickActionProps {
+  task: TaskDef;
+  compact: boolean;
+  onOpen: (route: string) => void;
+}
+
+function QuickAction({ task, compact, onOpen }: QuickActionProps) {
+  return (
+    <TouchableOpacity
+      style={[styles.quickCard, compact && styles.quickCardCompact]}
+      onPress={() => onOpen(task.route)}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={`${task.title}. ${task.description}`}
+      hitSlop={4}
+    >
+      <View style={styles.quickIcon}>
+        <Ionicons name={task.icon} size={20} color={PALETTE.active} />
+      </View>
+      <View style={styles.quickBody}>
+        <Text style={styles.quickTitle}>{task.title}</Text>
+        <Text style={styles.quickDescription}>{task.description}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={PALETTE.textMuted} />
+    </TouchableOpacity>
+  );
+}
 
 interface ModuleCardProps {
   module: ModuleDef;
@@ -231,8 +333,28 @@ export default function AdminDashboard() {
   const salesAmount = salesToday.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
   const activeClients = clients.filter(client => client.estado).length;
 
-  const visibleModules = MODULES.filter(module =>
-    canAccessAdminSection(user?.role, user?.modules, module.section),
+  const modules = user?.modules ?? [];
+  const isAdmin = user?.role === 'admin';
+  const hasDashboard = isAdmin || modules.includes('Ventas') || modules.includes('Almacen');
+  const reportsRoute =
+    isAdmin || modules.includes('Ventas')
+      ? '/(admin)/reportes/ventas'
+      : modules.includes('Almacen')
+        ? '/(admin)/reportes/almacen'
+        : '/(admin)/reportes/compras';
+
+  const visibleModules = MODULES.filter(module => {
+    if (module.section === 'dashboards' && !hasDashboard) return false;
+    return canAccessAdminSection(user?.role, user?.modules, module.section);
+  }).map(module =>
+    module.section === 'reportes' ? { ...module, route: reportsRoute } : module,
+  );
+
+  const visibleTasks = QUICK_TASKS.filter(task => {
+    if (task.id === 'ver-dashboards' && !hasDashboard) return false;
+    return canAccessAdminSection(user?.role, user?.modules, task.section);
+  }).map(task =>
+    task.id === 'ver-reportes' ? { ...task, route: reportsRoute } : task,
   );
 
   const handleOpen = (route: string) => {
@@ -258,7 +380,8 @@ export default function AdminDashboard() {
             Panel principal
           </Text>
           <Text style={styles.subtitle}>
-            Elige un módulo para empezar. Verás solo lo que tu rol permite.
+            Empieza por una tarea rápida o explora todos los módulos. Verás solo lo que tu rol
+            permite.
           </Text>
 
           {!loading && lowStockCount > 0 ? (
@@ -286,8 +409,31 @@ export default function AdminDashboard() {
             </TouchableOpacity>
           ) : null}
 
+          {visibleTasks.length > 0 ? (
+            <View style={styles.quickSection}>
+              <View style={styles.quickHeader}>
+                <Ionicons name="sparkles-outline" size={18} color={PALETTE.active} />
+                <Text style={styles.quickHeading}>¿Qué quieres hacer?</Text>
+              </View>
+              <Text style={styles.quickSubtitle}>
+                Accesos directos a las tareas más frecuentes.
+              </Text>
+              <View style={styles.quickGrid}>
+                {visibleTasks.map(task => (
+                  <QuickAction
+                    key={task.id}
+                    task={task}
+                    compact={isMobile}
+                    onOpen={handleOpen}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           <View style={[styles.mainLayout, isDesktop && styles.mainLayoutDesktop]}>
             <View style={[styles.modulesColumn, isDesktop && styles.modulesColumnDesktop]}>
+              <Text style={styles.sectionTitle}>Todos los módulos</Text>
               <View style={styles.cardsRow}>
                 {visibleModules.map(module => (
                   <ModuleCard
@@ -355,6 +501,80 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: Spacing.sm,
     marginBottom: Spacing.xl,
+  },
+  quickSection: {
+    marginBottom: Spacing.xl,
+  },
+  quickHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  quickHeading: {
+    color: PALETTE.heading,
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.bold,
+  },
+  quickSubtitle: {
+    color: PALETTE.textMuted,
+    fontSize: FontSize.sm,
+    lineHeight: 20,
+    marginTop: 4,
+    marginBottom: Spacing.md,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+  },
+  quickCard: {
+    flexGrow: 1,
+    flexBasis: 260,
+    minWidth: 240,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: PALETTE.card,
+    borderWidth: 1,
+    borderColor: PALETTE.cardBorder,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.lg,
+    minHeight: 76,
+    ...CARD_SHADOW,
+  },
+  quickCardCompact: {
+    flexBasis: '100%',
+    minWidth: 0,
+    flexGrow: 0,
+  },
+  quickIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: ADMIN.activeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickTitle: {
+    color: PALETTE.heading,
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.semibold,
+  },
+  quickDescription: {
+    color: PALETTE.textMuted,
+    fontSize: FontSize.sm,
+    lineHeight: 19,
+    marginTop: 2,
+  },
+  sectionTitle: {
+    color: PALETTE.heading,
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.bold,
+    marginBottom: Spacing.md,
   },
   stockAlert: {
     flexDirection: 'row',

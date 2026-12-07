@@ -5,6 +5,7 @@ import {
   CotizacionCompra,
   CotizacionDetalle,
   FacturaCompra,
+  FacturaCompraDetalle,
   OrdenCompra,
   OrdenCompraDetalle,
   PedidoCompra,
@@ -40,6 +41,12 @@ interface CreateOrderInput {
   fecha?: string;
 }
 
+export interface InvoiceLineInput {
+  variantId: number;
+  cantidad: number;
+  precioUnitario: number;
+}
+
 interface CreateInvoiceInput {
   serie: string;
   numero: string;
@@ -47,13 +54,18 @@ interface CreateInvoiceInput {
   providerId: number;
   emission: string;
   dueDate?: string;
-  amount: number;
   status: string;
+  lines: InvoiceLineInput[];
+}
+
+interface UpdateInvoiceInput extends CreateInvoiceInput {
+  invoiceId: number;
 }
 
 interface PurchaseResult {
   success: boolean;
   error?: string;
+  numero?: string;
 }
 
 interface PurchasesContextType {
@@ -64,6 +76,7 @@ interface PurchasesContextType {
   orders: OrdenCompra[];
   orderDetails: OrdenCompraDetalle[];
   invoices: FacturaCompra[];
+  invoiceDetails: FacturaCompraDetalle[];
   isLoading: boolean;
   refresh: () => Promise<void>;
   createQuote: (input: CreateQuoteInput) => Promise<PurchaseResult>;
@@ -72,6 +85,7 @@ interface PurchasesContextType {
   createPurchaseOrder: (input: CreatePurchaseOrderInput) => Promise<PurchaseResult>;
   createOrderFromQuote: (input: CreateOrderInput) => Promise<PurchaseResult>;
   createInvoice: (input: CreateInvoiceInput) => Promise<PurchaseResult>;
+  updateInvoice: (input: UpdateInvoiceInput) => Promise<PurchaseResult>;
   updatePurchaseOrderStatus: (id: number, status: string) => Promise<PurchaseResult>;
   updateQuoteStatus: (id: number, status: string) => Promise<PurchaseResult>;
   updateOrderStatus: (id: number, status: string) => Promise<PurchaseResult>;
@@ -172,8 +186,21 @@ function mapInvoice(row: any): FacturaCompra {
     id_proveedor: Number(row.id_proveedor),
     fecha_emision: row.fecha_emision,
     fecha_vencimiento: row.fecha_vencimiento ?? undefined,
+    base_imponible: Number(row.base_imponible ?? 0),
+    igv: Number(row.igv ?? 0),
     monto: Number(row.monto),
     estado: row.estado,
+  };
+}
+
+function mapInvoiceDetail(row: any): FacturaCompraDetalle {
+  return {
+    id: Number(row.id),
+    id_factura: Number(row.id_factura),
+    id_variante: Number(row.id_variante),
+    cantidad: Number(row.cantidad),
+    precio_unitario: Number(row.precio_unitario),
+    subtotal: Number(row.subtotal),
   };
 }
 
@@ -186,6 +213,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<OrdenCompra[]>([]);
   const [orderDetails, setOrderDetails] = useState<OrdenCompraDetalle[]>([]);
   const [invoices, setInvoices] = useState<FacturaCompra[]>([]);
+  const [invoiceDetails, setInvoiceDetails] = useState<FacturaCompraDetalle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -197,6 +225,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
       setOrders([]);
       setOrderDetails([]);
       setInvoices([]);
+      setInvoiceDetails([]);
       setIsLoading(false);
       return;
     }
@@ -214,6 +243,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         ordersResult,
         orderDetailsResult,
         invoicesResult,
+        invoiceDetailsResult,
       ] = await Promise.all([
         supabase.from('cotizaciones_compra').select('*').order('id', { ascending: false }),
         supabase.from('cotizacion_detalles').select('*'),
@@ -222,6 +252,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         supabase.from('ordenes_compra').select('*').order('id', { ascending: false }),
         supabase.from('orden_compra_detalles').select('*'),
         supabase.from('facturas_compra').select('*').order('id', { ascending: false }),
+        supabase.from('factura_compra_detalles').select('*'),
       ]);
 
       if (quotesResult.error) throw quotesResult.error;
@@ -239,6 +270,11 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
       setOrders((ordersResult.data ?? []).map(mapOrder));
       setOrderDetails((orderDetailsResult.data ?? []).map(mapOrderDetail));
       setInvoices((invoicesResult.data ?? []).map(mapInvoice));
+      setInvoiceDetails(
+        invoiceDetailsResult.error
+          ? []
+          : (invoiceDetailsResult.data ?? []).map(mapInvoiceDetail),
+      );
     } catch (error) {
       console.error('Error cargando compras:', error);
     } finally {
@@ -303,7 +339,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'Agrega al menos una línea.' };
     }
 
-    const { error } = await supabase.rpc('create_purchase_order', {
+    const { data, error } = await supabase.rpc('create_purchase_order', {
       p_provider_id: input.providerId,
       p_fecha: new Date().toISOString().slice(0, 10),
       p_required_date: input.requiredDate ?? null,
@@ -316,7 +352,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
 
     if (error) return { success: false, error: error.message };
     await refresh();
-    return { success: true };
+    return { success: true, numero: (data as { numero?: string } | null)?.numero };
   };
 
   const createOrderFromQuote = async (input: CreateOrderInput): Promise<PurchaseResult> => {
@@ -331,16 +367,49 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     return { success: true };
   };
 
+  const invoiceLinesPayload = (lines: InvoiceLineInput[]) =>
+    lines.map(line => ({
+      variant_id: line.variantId,
+      cantidad: line.cantidad,
+      precio_unitario: line.precioUnitario,
+    }));
+
   const createInvoice = async (input: CreateInvoiceInput): Promise<PurchaseResult> => {
-    const { error } = await supabase.rpc('create_invoice', {
+    if (input.lines.length === 0) {
+      return { success: false, error: 'Agrega al menos un producto a la factura.' };
+    }
+
+    const { error } = await supabase.rpc('create_purchase_invoice', {
       p_serie: input.serie,
       p_numero: input.numero,
       p_order_id: input.orderId ?? null,
       p_provider_id: input.providerId,
       p_emission: input.emission,
       p_due_date: input.dueDate ?? null,
-      p_amount: input.amount,
       p_status: input.status,
+      p_lines: invoiceLinesPayload(input.lines),
+    });
+
+    if (error) return { success: false, error: error.message };
+    await refresh();
+    return { success: true };
+  };
+
+  const updateInvoice = async (input: UpdateInvoiceInput): Promise<PurchaseResult> => {
+    if (input.lines.length === 0) {
+      return { success: false, error: 'Agrega al menos un producto a la factura.' };
+    }
+
+    const { error } = await supabase.rpc('update_purchase_invoice', {
+      p_invoice_id: input.invoiceId,
+      p_serie: input.serie,
+      p_numero: input.numero,
+      p_order_id: input.orderId ?? null,
+      p_provider_id: input.providerId,
+      p_emission: input.emission,
+      p_due_date: input.dueDate ?? null,
+      p_status: input.status,
+      p_lines: invoiceLinesPayload(input.lines),
     });
 
     if (error) return { success: false, error: error.message };
@@ -411,6 +480,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         orders,
         orderDetails,
         invoices,
+        invoiceDetails,
         isLoading,
         refresh,
         createQuote,
@@ -419,6 +489,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         createPurchaseOrder,
         createOrderFromQuote,
         createInvoice,
+        updateInvoice,
         updatePurchaseOrderStatus,
         updateQuoteStatus,
         updateOrderStatus,

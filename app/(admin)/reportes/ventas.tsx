@@ -1,319 +1,581 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import AdminPage from '@/components/admin/AdminPage';
 import AdminCard from '@/components/admin/AdminCard';
 import AdminButton from '@/components/admin/AdminButton';
+import AccessRestricted from '@/components/admin/AccessRestricted';
 import TextField from '@/components/admin/TextField';
 import SelectField from '@/components/admin/SelectField';
 import DataTable, { DataTableColumn } from '@/components/admin/DataTable';
 import AlertModal from '@/components/AlertModal';
+import BarChart from '@/components/charts/BarChart';
+import { reportesTabs } from '@/constants/adminTabs';
 import { adminScreenStyles as S } from '@/constants/adminStyles';
 import { ADMIN } from '@/constants/adminTheme';
-import { FontSize, FontWeight } from '@/constants/theme';
+import { FontSize, FontWeight, Spacing } from '@/constants/theme';
 import { useAdminLayout } from '@/hooks/useAdminLayout';
 import { useAdminAlert } from '@/hooks/useAdminAlert';
+import { useAuth } from '@/context/AuthContext';
+import { useCatalogs } from '@/context/CatalogsContext';
+import { useClients } from '@/context/ClientsContext';
 import { useProducts } from '@/context/ProductsContext';
 import { useSales } from '@/context/SalesContext';
-import { useUsers } from '@/context/UsersContext';
-import { exportCsv } from '@/lib/export';
+import { clientDisplayName } from '@/lib/clients';
+import {
+  buildPeriodBuckets,
+  findBucket,
+  formatDateInput,
+  monthRange,
+  PERIOD_MODES,
+  type PeriodMode,
+  validateRange,
+} from '@/lib/dates';
+import { buildReportHtml, exportExcel, exportPdf } from '@/lib/export';
 
-interface ReportRow {
+interface SaleReportRow {
+  codigo: string;
+  fecha: string;
+  cliente: string;
   producto: string;
-  pares: number;
+  modelo: string;
+  talla: string;
+  cantidad: number;
+  precio: number;
+  subtotal: number;
   importe: number;
 }
 
-const parseDate = (value: string, endOfDay = false) => {
-  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (!match) return null;
-  const [, day, month, year] = match;
-  const date = new Date(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    endOfDay ? 23 : 0,
-    endOfDay ? 59 : 0,
-    endOfDay ? 59 : 0,
-  );
-  return Number.isNaN(date.getTime()) ? null : date;
+interface QueryFilters {
+  from: string;
+  to: string;
+  clientId: string;
+  productId: string;
+  categoryId: string;
+  status: string;
+  periodMode: PeriodMode;
+}
+
+const initialRange = monthRange();
+
+const initialQuery: QueryFilters = {
+  from: initialRange.from,
+  to: initialRange.to,
+  clientId: '',
+  productId: '',
+  categoryId: '',
+  status: 'Todas',
+  periodMode: 'Mensual',
 };
 
-const formatInputDate = (date: Date) => {
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  return `${day}/${month}/${date.getFullYear()}`;
-};
-
-const startOfCurrentMonth = () => {
+const periodRange = (mode: PeriodMode): { from: string; to: string } => {
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1);
-};
-
-const localDayKey = (date: Date) => {
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
+  if (mode === 'Diario') {
+    return { from: formatDateInput(now), to: formatDateInput(now) };
+  }
+  if (mode === 'Semanal') {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 6);
+    return { from: formatDateInput(start), to: formatDateInput(now) };
+  }
+  if (mode === 'Anual') {
+    return {
+      from: formatDateInput(new Date(now.getFullYear(), 0, 1)),
+      to: formatDateInput(now),
+    };
+  }
+  return monthRange(now);
 };
 
 export default function ReporteVentasScreen() {
-  const { isDesktop, isMobile } = useAdminLayout();
+  const router = useRouter();
+  const { isDesktop } = useAdminLayout();
+  const { user, isAdmin } = useAuth();
   const { alert, showAlert, closeAlert } = useAdminAlert();
   const { sales, saleDetails, isLoading } = useSales();
   const { products, variants } = useProducts();
-  const { employees } = useUsers();
-  const [from, setFrom] = useState(formatInputDate(startOfCurrentMonth()));
-  const [to, setTo] = useState(formatInputDate(new Date()));
-  const [product, setProduct] = useState<string>('');
-  const [seller, setSeller] = useState<string>('');
+  const { categorias, tallas } = useCatalogs();
+  const { clients } = useClients();
 
-  const productOptions = [
-    { label: 'Todos los productos', value: '' },
-    ...products.map(item => ({ label: item.nombre, value: String(item.id) })),
-  ];
-  const sellerOptions = [
-    { label: 'Todos los vendedores', value: '' },
-    ...employees.map(item => ({
-      label: `${item.nombres} ${item.apellidos}`,
-      value: String(item.id),
-    })),
-  ];
+  const [from, setFrom] = useState(initialRange.from);
+  const [to, setTo] = useState(initialRange.to);
+  const [clientId, setClientId] = useState('');
+  const [productId, setProductId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [status, setStatus] = useState('Todas');
+  const [periodMode, setPeriodMode] = useState<PeriodMode>('Mensual');
+  const [query, setQuery] = useState<QueryFilters>(initialQuery);
+
+  const clientOptions = useMemo(
+    () => [
+      { label: 'Todos los clientes', value: '' },
+      ...clients.map(item => ({ label: clientDisplayName(item), value: String(item.id) })),
+    ],
+    [clients],
+  );
+  const productOptions = useMemo(
+    () => [
+      { label: 'Todos los productos', value: '' },
+      ...products.map(item => ({ label: item.nombre, value: String(item.id) })),
+    ],
+    [products],
+  );
+  const categoryOptions = useMemo(
+    () => [
+      { label: 'Todas las categorías', value: '' },
+      ...categorias.map(item => ({ label: item.nombre_categoria, value: String(item.id) })),
+    ],
+    [categorias],
+  );
 
   const report = useMemo(() => {
-    const start = parseDate(from);
-    const end = parseDate(to, true);
-    const rangeValid = Boolean(start && end && start <= end);
-    if (!start || !end || !rangeValid) {
+    const range = validateRange(query.from, query.to);
+    if (!range.valid || !range.start || !range.end) {
       return {
-        rangeValid: false,
+        valid: false,
+        error: range.error,
+        rows: [] as SaleReportRow[],
         total: 0,
-        boletas: 0,
-        pairs: 0,
-        ticket: 0,
-        rows: [] as ReportRow[],
-        bars: [] as { label: string; value: number }[],
+        units: 0,
+        salesCount: 0,
+        buckets: [] as { label: string; value: number }[],
       };
     }
 
+    const start = range.start;
+    const end = range.end;
+    const buckets = buildPeriodBuckets(start, end, query.periodMode);
+    const bucketTotals = buckets.map(() => 0);
     const salesById = new Map(sales.map(sale => [sale.id, sale]));
     const matchedSales = new Set<number>();
-    const rowsMap = new Map<string, ReportRow>();
-    const daily = new Map<string, number>();
+    const rows: SaleReportRow[] = [];
     let total = 0;
-    let pairs = 0;
+    let units = 0;
 
     for (const detail of saleDetails) {
       const sale = salesById.get(detail.id_venta);
       if (!sale) continue;
-      if (seller && String(sale.id_empleado) !== seller) continue;
-      const saleDate = new Date(sale.fecha);
-      if (saleDate < start || saleDate > end) continue;
+      if (query.status !== 'Todas' && sale.estado !== query.status) continue;
+      const date = new Date(sale.fecha);
+      if (date < start || date > end) continue;
+      if (query.clientId && String(sale.id_cliente ?? '') !== query.clientId) continue;
 
       const variant = variants.find(item => item.id === detail.id_variante);
-      const productItem = products.find(item => item.id === variant?.id_producto);
-      if (!productItem) continue;
-      if (product && String(productItem.id) !== product) continue;
+      const product = products.find(item => item.id === variant?.id_producto);
+      if (!variant || !product) continue;
+      if (query.productId && String(product.id) !== query.productId) continue;
+      if (query.categoryId && String(product.id_categoria) !== query.categoryId) continue;
 
-      const factor = sale.subtotal > 0 ? Number(sale.total) / Number(sale.subtotal) : 1;
+      const client = clients.find(item => item.id === sale.id_cliente);
+      const factor = Number(sale.subtotal) > 0 ? Number(sale.total) / Number(sale.subtotal) : 1;
       const importe = Number(detail.subtotal) * factor;
 
       matchedSales.add(sale.id);
       total += importe;
-      pairs += detail.cantidad;
-      const current = rowsMap.get(productItem.nombre) ?? {
-        producto: productItem.nombre,
-        pares: 0,
-        importe: 0,
-      };
-      current.pares += detail.cantidad;
-      current.importe += importe;
-      rowsMap.set(productItem.nombre, current);
+      units += detail.cantidad;
+      rows.push({
+        codigo: sale.comprobante ?? `V-${sale.id}`,
+        fecha: date.toLocaleDateString('es-PE'),
+        cliente: client ? clientDisplayName(client) : 'Cliente varios',
+        producto: variant.codigo_barras ?? `VAR-${variant.id}`,
+        modelo: product.nombre,
+        talla: tallas.find(item => item.id === variant.id_talla)?.numero_talla ?? '—',
+        cantidad: detail.cantidad,
+        precio: Number(detail.precio_unitario),
+        subtotal: Number(detail.subtotal),
+        importe,
+      });
 
-      const key = localDayKey(saleDate);
-      daily.set(key, (daily.get(key) ?? 0) + importe);
+      const bucket = findBucket(buckets, date);
+      if (bucket) {
+        const index = buckets.indexOf(bucket);
+        bucketTotals[index] += importe;
+      }
     }
 
-    const dayMs = 24 * 60 * 60 * 1000;
-    const firstDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-    const totalDays = Math.max(1, Math.floor((lastDay.getTime() - firstDay.getTime()) / dayMs) + 1);
-    const bucketCount = Math.min(12, totalDays);
-    const bucketSize = Math.ceil(totalDays / bucketCount);
-    const buckets = Math.ceil(totalDays / bucketSize);
-
-    const bars = Array.from({ length: buckets }, (_, index) => {
-      const bucketStart = new Date(firstDay);
-      bucketStart.setDate(firstDay.getDate() + index * bucketSize);
-      const bucketEnd = new Date(bucketStart);
-      bucketEnd.setDate(bucketStart.getDate() + bucketSize);
-
-      let value = 0;
-      for (const [key, amount] of daily) {
-        const [year, month, day] = key.split('-').map(Number);
-        const date = new Date(year, month - 1, day, 12);
-        if (date >= bucketStart && date < bucketEnd) value += amount;
-      }
-
-      return {
-        label: `${String(bucketStart.getDate()).padStart(2, '0')}/${String(
-          bucketStart.getMonth() + 1,
-        ).padStart(2, '0')}`,
-        value,
-      };
-    });
+    rows.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
 
     return {
-      rangeValid: true,
+      valid: true,
+      error: undefined,
+      rows,
       total,
-      boletas: matchedSales.size,
-      pairs,
-      ticket: matchedSales.size > 0 ? total / matchedSales.size : 0,
-      rows: Array.from(rowsMap.values()),
-      bars,
+      units,
+      salesCount: matchedSales.size,
+      buckets: buckets.map((bucket, index) => ({
+        label: bucket.label,
+        value: bucketTotals[index],
+      })),
     };
-  }, [sales, saleDetails, products, variants, from, to, product, seller]);
+  }, [
+    query,
+    sales,
+    saleDetails,
+    variants,
+    products,
+    tallas,
+    clients,
+  ]);
 
-  const maxBar = Math.max(1, ...report.bars.map(bar => bar.value));
+  if (!isAdmin && !user?.modules?.includes('Ventas')) {
+    return (
+      <AdminPage
+        active="Reportes"
+        title="Reporte de Ventas"
+        subtitle="Consulta el detalle de ventas."
+        tabs={reportesTabs('ventas', { isAdmin, modules: user?.modules ?? [] })}
+      >
+        <AccessRestricted
+          message="El Reporte de Ventas está disponible para administradores y usuarios con el módulo Ventas."
+          onBack={() => router.replace('/(admin)/ventas/carrito' as any)}
+        />
+      </AdminPage>
+    );
+  }
 
-  const columns: DataTableColumn<ReportRow>[] = [
+  const columns: DataTableColumn<SaleReportRow>[] = [
+    {
+      key: 'codigo',
+      label: 'Código de venta',
+      flex: 1.2,
+      render: row => <Text style={S.textBold}>{row.codigo}</Text>,
+    },
+    {
+      key: 'fecha',
+      label: 'Fecha',
+      flex: 1,
+      render: row => <Text style={S.text}>{row.fecha}</Text>,
+    },
+    {
+      key: 'cliente',
+      label: 'Cliente',
+      flex: 1.6,
+      render: row => <Text style={S.text}>{row.cliente}</Text>,
+    },
     {
       key: 'producto',
       label: 'Producto',
-      flex: 2.4,
-      render: row => <Text style={S.textBold}>{row.producto}</Text>,
+      flex: 1.2,
+      render: row => <Text style={S.text}>{row.producto}</Text>,
     },
     {
-      key: 'pares',
-      label: 'Pares',
-      flex: 0.8,
+      key: 'modelo',
+      label: 'Modelo',
+      flex: 1.5,
+      render: row => <Text style={S.text}>{row.modelo}</Text>,
+    },
+    {
+      key: 'talla',
+      label: 'Talla',
+      flex: 0.6,
       align: 'center',
-      render: row => <Text style={S.text}>{row.pares}</Text>,
+      render: row => <Text style={S.text}>{row.talla}</Text>,
+    },
+    {
+      key: 'cantidad',
+      label: 'Cant.',
+      flex: 0.6,
+      align: 'center',
+      render: row => <Text style={S.text}>{row.cantidad}</Text>,
+    },
+    {
+      key: 'precio',
+      label: 'P. Unit.',
+      flex: 0.9,
+      align: 'right',
+      render: row => <Text style={S.text}>S/ {row.precio.toFixed(2)}</Text>,
+    },
+    {
+      key: 'subtotal',
+      label: 'Subtotal',
+      flex: 0.9,
+      align: 'right',
+      render: row => <Text style={S.text}>S/ {row.subtotal.toFixed(2)}</Text>,
     },
     {
       key: 'importe',
-      label: 'Importe',
-      flex: 1.2,
+      label: 'Importe total',
+      flex: 1,
       align: 'right',
       render: row => <Text style={S.textBold}>S/ {row.importe.toFixed(2)}</Text>,
     },
   ];
 
-  const kpis = [
-    { label: 'Ventas del periodo', value: `S/ ${report.total.toFixed(2)}` },
-    { label: 'Boletas emitidas', value: String(report.boletas) },
-    { label: 'Pares vendidos', value: String(report.pairs) },
-    { label: 'Ticket promedio', value: `S/ ${report.ticket.toFixed(2)}` },
+  const runSearch = () => {
+    const range = validateRange(from, to);
+    if (!range.valid) {
+      showAlert('warning', 'Filtros inválidos', range.error ?? 'Revisa las fechas.');
+      return;
+    }
+    const nextQuery: QueryFilters = {
+      from,
+      to,
+      clientId,
+      productId,
+      categoryId,
+      status,
+      periodMode,
+    };
+    setQuery(nextQuery);
+  };
+
+  const clearFilters = () => {
+    const range = monthRange();
+    setFrom(range.from);
+    setTo(range.to);
+    setClientId('');
+    setProductId('');
+    setCategoryId('');
+    setStatus('Todas');
+    setPeriodMode('Mensual');
+    setQuery(initialQuery);
+  };
+
+  const applyPeriod = (mode: PeriodMode) => {
+    const range = periodRange(mode);
+    setPeriodMode(mode);
+    setFrom(range.from);
+    setTo(range.to);
+    setQuery({
+      from: range.from,
+      to: range.to,
+      clientId,
+      productId,
+      categoryId,
+      status,
+      periodMode: mode,
+    });
+  };
+
+  const exportRows = () =>
+    report.rows.map(row => [
+      row.codigo,
+      row.fecha,
+      row.cliente,
+      row.producto,
+      row.modelo,
+      row.talla,
+      row.cantidad,
+      row.precio.toFixed(2),
+      row.subtotal.toFixed(2),
+      row.importe.toFixed(2),
+    ]);
+
+  const headers = [
+    'Código de venta',
+    'Fecha',
+    'Cliente',
+    'Producto',
+    'Modelo',
+    'Talla',
+    'Cantidad',
+    'Precio unitario',
+    'Subtotal',
+    'Importe total',
   ];
+
+  const ensureRows = (): boolean => {
+    if (!report.valid) {
+      showAlert('warning', 'Filtros inválidos', report.error ?? 'Revisa las fechas.');
+      return false;
+    }
+    if (report.rows.length === 0) {
+      showAlert(
+        'info',
+        'Sin resultados',
+        'No se encontraron registros de ventas que coincidan con los filtros seleccionados.',
+      );
+      return false;
+    }
+    return true;
+  };
 
   return (
     <AdminPage
       active="Reportes"
-      title="Reporte de ventas"
-      subtitle="Filtra el periodo y revisa el comportamiento de las ventas."
+      title="Reporte de Ventas"
+      subtitle={`Consulta el detalle de ventas para ${user?.name ?? 'el negocio'}.`}
+      tabs={reportesTabs('ventas', { isAdmin, modules: user?.modules ?? [] })}
     >
       <View style={S.stack}>
         <AdminCard title="Filtros del reporte">
           <View style={S.row}>
-            <TextField label="Desde" value={from} onChangeText={setFrom} style={S.field} />
-            <TextField label="Hasta" value={to} onChangeText={setTo} style={S.field} />
+            <TextField label="Fecha inicial" value={from} onChangeText={setFrom} style={S.field} />
+            <TextField label="Fecha final" value={to} onChangeText={setTo} style={S.field} />
             <SelectField
-              label="Producto"
-              value={product}
-              options={productOptions}
-              onChange={setProduct}
+              label="Cliente"
+              value={clientId}
+              options={clientOptions}
+              onChange={setClientId}
               style={S.fieldWide}
             />
             <SelectField
-              label="Vendedor"
-              value={seller}
-              options={sellerOptions}
-              onChange={setSeller}
+              label="Producto"
+              value={productId}
+              options={productOptions}
+              onChange={setProductId}
+              style={S.fieldWide}
+            />
+            <SelectField
+              label="Categoría"
+              value={categoryId}
+              options={categoryOptions}
+              onChange={setCategoryId}
               style={S.field}
             />
+            <SelectField
+              label="Estado"
+              value={status}
+              options={[
+                { label: 'Todas', value: 'Todas' },
+                { label: 'Completada', value: 'Completada' },
+                { label: 'Anulada', value: 'Anulada' },
+              ]}
+              onChange={setStatus}
+              style={S.field}
+            />
+          </View>
+
+          <View style={styles.periodRow}>
+            <Text style={styles.periodLabel}>Periodo rápido:</Text>
+            {PERIOD_MODES.map(mode => (
+              <AdminButton
+                key={mode}
+                label={mode}
+                size="sm"
+                variant={periodMode === mode ? 'primary' : 'secondary'}
+                onPress={() => applyPeriod(mode)}
+              />
+            ))}
+            <SelectField
+              label="Agrupar por"
+              value={periodMode}
+              options={PERIOD_MODES.map(item => ({ label: item, value: item }))}
+              onChange={value => setPeriodMode(value as PeriodMode)}
+              style={styles.periodSelect}
+            />
+          </View>
+
+          <View style={S.actionsRow}>
+            <AdminButton label="Buscar" icon="search-outline" onPress={runSearch} />
             <AdminButton
-              label="Limpiar filtros"
+              label="Limpiar"
               variant="secondary"
               icon="refresh-outline"
-              onPress={() => {
-                setFrom(formatInputDate(startOfCurrentMonth()));
-                setTo(formatInputDate(new Date()));
-                setProduct('');
-                setSeller('');
-              }}
+              onPress={clearFilters}
             />
             <AdminButton
-              label="Exportar"
+              label="Exportar Excel"
               variant="secondary"
-              icon="download-outline"
+              icon="grid-outline"
               onPress={async () => {
+                if (!ensureRows()) return;
                 try {
-                  await exportCsv(
-                    `reporte-ventas-${new Date().toISOString().slice(0, 10)}.csv`,
-                    [
-                      ['Producto', 'Pares', 'Importe'],
-                      ...report.rows.map(row => [row.producto, row.pares, row.importe.toFixed(2)]),
-                    ],
+                  await exportExcel(
+                    `reporte-ventas-${new Date().toISOString().slice(0, 10)}`,
+                    'Ventas',
+                    headers,
+                    exportRows(),
                   );
-                  showAlert('success', 'Exportación completa', 'El CSV del reporte fue generado.');
+                  showAlert('success', 'Excel generado', 'El reporte fue exportado correctamente.');
                 } catch (error) {
                   showAlert(
                     'error',
                     'No se pudo exportar',
-                    error instanceof Error ? error.message : 'Error al generar el CSV.',
+                    error instanceof Error ? error.message : 'Error al generar Excel.',
                   );
                 }
               }}
             />
+            <AdminButton
+              label="Generar PDF"
+              variant="secondary"
+              icon="document-text-outline"
+              onPress={async () => {
+                if (!ensureRows()) return;
+                try {
+                  const html = buildReportHtml({
+                    title: 'Reporte de Ventas',
+                    subtitle: `Periodo ${query.from} al ${query.to}`,
+                    headers,
+                    rows: exportRows(),
+                    summary: [
+                      { label: 'Total vendido', value: `S/ ${report.total.toFixed(2)}` },
+                      { label: 'Pares vendidos', value: String(report.units) },
+                      { label: 'Ventas', value: String(report.salesCount) },
+                    ],
+                  });
+                  await exportPdf(html);
+                  showAlert('success', 'PDF generado', 'Se abrió el documento para imprimir o guardar.');
+                } catch (error) {
+                  showAlert(
+                    'error',
+                    'No se pudo generar el PDF',
+                    error instanceof Error ? error.message : 'Error al generar PDF.',
+                  );
+                }
+              }}
+            />
+            <AdminButton
+              label="Retornar"
+              variant="secondary"
+              icon="arrow-back-outline"
+              onPress={() => router.replace('/(admin)/ventas/carrito' as any)}
+            />
           </View>
-          <Text style={[styles.rangeHint, !report.rangeValid && styles.rangeError]}>
-            {report.rangeValid
-              ? 'El reporte se actualiza automáticamente con los filtros seleccionados.'
-              : 'Usa el formato DD/MM/AAAA y asegúrate de que “Desde” sea anterior a “Hasta”.'}
+
+          <Text style={[styles.hint, !report.valid && styles.hintError]}>
+            {report.valid
+              ? 'Usa Buscar para aplicar los filtros. Los campos vacíos no restringen la consulta.'
+              : report.error}
           </Text>
         </AdminCard>
 
         <View style={S.kpiGrid}>
-          {kpis.map(kpi => (
-            <AdminCard key={kpi.label} style={S.kpiCard}>
-              <Text style={S.kpiLabel}>{kpi.label}</Text>
-              <Text style={[S.kpiValue, isMobile && styles.kpiValueMobile]}>{kpi.value}</Text>
-            </AdminCard>
-          ))}
+          <AdminCard style={S.kpiCard}>
+            <Text style={S.kpiLabel}>Importe total</Text>
+            <Text style={S.kpiValue}>S/ {report.total.toFixed(2)}</Text>
+          </AdminCard>
+          <AdminCard style={S.kpiCard}>
+            <Text style={S.kpiLabel}>Pares vendidos</Text>
+            <Text style={S.kpiValue}>{report.units}</Text>
+          </AdminCard>
+          <AdminCard style={S.kpiCard}>
+            <Text style={S.kpiLabel}>Ventas</Text>
+            <Text style={S.kpiValue}>{report.salesCount}</Text>
+          </AdminCard>
+          <AdminCard style={S.kpiCard}>
+            <Text style={S.kpiLabel}>Promedio</Text>
+            <Text style={S.kpiValue}>
+              S/ {report.salesCount > 0 ? (report.total / report.salesCount).toFixed(2) : '0.00'}
+            </Text>
+          </AdminCard>
         </View>
 
         <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
-          <View style={S.col50}>
-            <AdminCard title="Hoja · Ventas por producto">
+          <View style={S.col60}>
+            <AdminCard title="Hoja · Detalle de ventas">
               <DataTable
                 columns={columns}
                 rows={report.rows}
                 loading={isLoading}
-                keyExtractor={row => row.producto}
-                minWidth={420}
-                emptyText="Sin ventas en el periodo."
+                keyExtractor={(row, index) => `${row.codigo}-${row.producto}-${index}`}
+                minWidth={1100}
+                emptyText="No se encontraron resultados"
+                emptyHint="Ajusta los filtros y vuelve a presionar Buscar."
               />
             </AdminCard>
           </View>
-
-          <View style={S.col50}>
-            <AdminCard title="Ventas por día del periodo">
-              {report.bars.length === 0 ? (
-                <Text style={styles.chartEmpty}>Corrige el periodo para ver el gráfico.</Text>
+          <View style={S.col40}>
+            <AdminCard title="Ventas por periodo">
+              {report.buckets.length === 0 || report.total === 0 ? (
+                <Text style={styles.emptyChart}>Sin ventas para graficar en el periodo.</Text>
               ) : (
-                <View style={styles.chart}>
-                  {report.bars.map((bar, index) => (
-                    <View key={`${bar.label}-${index}`} style={styles.barItem}>
-                      <View style={styles.barTrack}>
-                        <View
-                          style={[
-                            styles.bar,
-                            { height: Math.max(4, (bar.value / maxBar) * 130) },
-                          ]}
-                        />
-                      </View>
-                      <Text style={styles.barLabel}>{bar.label}</Text>
-                    </View>
-                  ))}
-                </View>
+                <BarChart
+                  data={report.buckets}
+                  color={ADMIN.active}
+                  valueFormatter={value => `S/ ${Math.round(value)}`}
+                />
               )}
             </AdminCard>
           </View>
@@ -332,52 +594,40 @@ export default function ReporteVentasScreen() {
 }
 
 const styles = StyleSheet.create({
-  kpiValueMobile: {
-    fontSize: 22,
-  },
-  rangeHint: {
+  hint: {
     color: ADMIN.textMuted,
     fontSize: FontSize.xs,
-    marginTop: 10,
     lineHeight: 17,
+    marginTop: 10,
   },
-  rangeError: {
-    color: '#b91c1c',
+  hintError: {
+    color: ADMIN.danger,
   },
-  chartEmpty: {
-    color: ADMIN.textMuted,
-    fontSize: FontSize.sm,
-    paddingVertical: 40,
-    textAlign: 'center',
-  },
-  chart: {
+  periodRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 10,
-    height: 180,
-    paddingTop: 10,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
   },
-  barItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 8,
-  },
-  barTrack: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-  },
-  bar: {
-    width: '62%',
-    minWidth: 14,
-    borderRadius: 6,
-    backgroundColor: ADMIN.active,
-  },
-  barLabel: {
+  periodLabel: {
     color: ADMIN.textMuted,
     fontSize: FontSize.xs,
     fontWeight: FontWeight.semibold,
+    paddingBottom: 12,
+  },
+  periodSelect: {
+    width: 170,
+    marginLeft: 'auto',
+  },
+  emptyChart: {
+    color: ADMIN.textMuted,
+    fontSize: FontSize.sm,
+    paddingVertical: 30,
+    textAlign: 'center',
+  },
+  today: {
+    color: ADMIN.textMuted,
+    fontSize: FontSize.xs,
   },
 });

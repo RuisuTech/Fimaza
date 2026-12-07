@@ -2,9 +2,11 @@ import React, { ReactNode } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import AdminTopNav, { AdminNavKey } from '@/components/AdminTopNav';
 import ModuleTabs, { ModuleTab } from '@/components/admin/ModuleTabs';
+import Breadcrumbs, { BreadcrumbItem } from '@/components/navigation/Breadcrumbs';
 import { ADMIN } from '@/constants/adminTheme';
 import { FontSize, FontWeight, Spacing } from '@/constants/theme';
 import { useAdminLayout } from '@/hooks/useAdminLayout';
+import { useAuth } from '@/context/AuthContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface AdminPageProps {
@@ -13,6 +15,8 @@ interface AdminPageProps {
   subtitle?: string;
   tabs?: ModuleTab[];
   maxWidth?: number;
+  breadcrumbs?: BreadcrumbItem[];
+  backRoute?: string;
   children: ReactNode;
 }
 
@@ -22,10 +26,20 @@ export default function AdminPage({
   subtitle,
   tabs,
   maxWidth = 1200,
+  breadcrumbs,
+  backRoute,
   children,
 }: AdminPageProps) {
   const { isMobile } = useAdminLayout();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const homeRoute = backRoute ?? (user?.role === 'admin' ? '/(admin)' : '/(collaborator)');
+
+  const defaultBreadcrumbs: BreadcrumbItem[] = [
+    { label: 'Inicio', route: homeRoute },
+    ...(active !== 'Inicio' ? [{ label: active }] : []),
+    ...(title !== active && title !== 'Inicio' ? [{ label: title }] : []),
+  ];
 
   return (
     <View style={styles.page}>
@@ -41,6 +55,7 @@ export default function AdminPage({
         keyboardShouldPersistTaps="handled"
       >
         <View style={[styles.content, { maxWidth }]}>
+          <Breadcrumbs items={breadcrumbs ?? defaultBreadcrumbs} homeRoute={homeRoute} />
           <Text accessibilityRole="header" style={[styles.title, isMobile && styles.titleMobile]}>
             {title}
           </Text>

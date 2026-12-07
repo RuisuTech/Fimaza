@@ -249,6 +249,7 @@ export default function FaltantesScreen() {
                 }
 
                 let created = 0;
+                const numbers: string[] = [];
                 for (const [providerId, group] of groups) {
                   const result = await createPurchaseOrder({
                     providerId: Number(providerId),
@@ -267,12 +268,15 @@ export default function FaltantesScreen() {
                     return;
                   }
                   created += 1;
+                  if (result.numero) numbers.push(result.numero);
                 }
 
                 showAlert(
                   'success',
                   'Pedido generado',
-                  `${created} pedido(s) · ${summary.products} productos · ${summary.pairs} pares.`,
+                  `${created} pedido(s) · ${summary.products} productos · ${summary.pairs} pares.${
+                    numbers.length ? `\nN°: ${numbers.join(', ')}.` : ''
+                  }\nEl seguimiento se realiza en el módulo de Compras.`,
                 );
                 setRows([]);
               }}

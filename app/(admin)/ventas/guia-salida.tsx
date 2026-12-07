@@ -610,7 +610,7 @@ export default function VentasGuiaSalidaScreen() {
               label="Volver"
               variant="secondary"
               fullWidth
-              onPress={() => router.back()}
+              onPress={() => router.replace('/(admin)/ventas/carrito' as any)}
             />
           </AdminCard>
         </View>

@@ -12,6 +12,25 @@ export const MODULE_ROUTES: Record<ModuleKey, string> = {
   Almacen: '/(admin)/almacen/inventario',
 };
 
+export const DASHBOARD_ROUTES: Record<ModuleKey, string> = {
+  Ventas: '/(admin)/ventas/dashboard',
+  Compras: '/(admin)/compras/dashboard',
+  Almacen: '/(admin)/almacen/dashboard',
+};
+
+export type ReportKey = 'ventas' | 'almacen' | 'compras';
+
+export function canAccessReport(
+  report: ReportKey,
+  role: string | undefined,
+  modules: string[] | undefined,
+): boolean {
+  if (role === 'admin') return true;
+  if (report === 'ventas') return modules?.includes('Ventas') ?? false;
+  if (report === 'almacen') return modules?.includes('Almacen') ?? false;
+  return modules?.includes('Compras') ?? false;
+}
+
 export function hasAnyModule(
   modules: string[] | undefined,
   required: ModuleKey[],
@@ -27,9 +46,12 @@ export function requiredAccessForSection(section?: string): AdminSectionAccess {
     case undefined:
     case 'index':
     case 'usuarios':
+    case 'respaldos':
       return 'admin';
-    case 'ventas':
+    case 'dashboards':
     case 'reportes':
+      return 'any';
+    case 'ventas':
     case 'clientes':
       return 'Ventas';
     case 'compras':

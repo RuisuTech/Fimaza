@@ -19,10 +19,12 @@ import { Spacing, BorderRadius, FontSize, FontWeight } from '@/constants/theme';
 export type AdminNavKey =
   | 'Inicio'
   | 'Gestión'
+  | 'Dashboards'
   | 'Ventas'
   | 'Compras'
   | 'Almacén'
-  | 'Reportes';
+  | 'Reportes'
+  | 'Respaldos';
 
 const PALETTE = {
   panel: '#0B2545',
@@ -64,10 +66,12 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
         ? 'Almacenero'
         : user?.role === 'jefe_ventas'
           ? 'Jefe de Ventas'
-          : 'Vendedor';
+          : 'Colaborador';
 
   const modules = user?.modules ?? [];
   const isAdmin = user?.role === 'admin';
+  const hasDashboard =
+    isAdmin || modules.includes('Ventas') || modules.includes('Almacen');
   const gestionRoute = isAdmin
     ? '/(admin)/usuarios'
     : modules.includes('Ventas')
@@ -76,22 +80,48 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
         ? '/(admin)/proveedores'
         : '/(admin)/productos';
 
-  const navItems: { label: AdminNavKey; route: string }[] = [
-    { label: 'Inicio', route: isAdmin ? '/(admin)' : '/(collaborator)' },
+  const reportsRoute = isAdmin || modules.includes('Ventas')
+    ? '/(admin)/reportes/ventas'
+    : modules.includes('Almacen')
+      ? '/(admin)/reportes/almacen'
+      : '/(admin)/reportes/compras';
+
+  const navItems: {
+    label: AdminNavKey;
+    route: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }[] = [
+    {
+      label: 'Inicio',
+      route: isAdmin ? '/(admin)' : '/(collaborator)',
+      icon: 'home-outline',
+    },
     ...(isAdmin || modules.length > 0
-      ? [{ label: 'Gestión' as AdminNavKey, route: gestionRoute }]
+      ? [{ label: 'Gestión' as AdminNavKey, route: gestionRoute, icon: 'briefcase-outline' as const }]
+      : []),
+    ...(hasDashboard
+      ? [
+          {
+            label: 'Dashboards' as AdminNavKey,
+            route: '/(admin)/dashboards',
+            icon: 'stats-chart-outline' as const,
+          },
+        ]
       : []),
     ...(isAdmin || modules.includes('Ventas')
-      ? [{ label: 'Ventas' as AdminNavKey, route: '/(admin)/ventas/carrito' }]
+      ? [{ label: 'Ventas' as AdminNavKey, route: '/(admin)/ventas/carrito', icon: 'cart-outline' as const }]
       : []),
     ...(isAdmin || modules.includes('Compras')
-      ? [{ label: 'Compras' as AdminNavKey, route: '/(admin)/compras/pedidos' }]
+      ? [{ label: 'Compras' as AdminNavKey, route: '/(admin)/compras/pedidos', icon: 'bag-outline' as const }]
       : []),
     ...(isAdmin || modules.includes('Almacen')
-      ? [{ label: 'Almacén' as AdminNavKey, route: '/(admin)/almacen/guia-salida' }]
+      ? [{ label: 'Almacén' as AdminNavKey, route: '/(admin)/almacen/inventario', icon: 'cube-outline' as const }]
       : []),
-    ...(isAdmin || modules.includes('Ventas')
-      ? [{ label: 'Reportes' as AdminNavKey, route: '/(admin)/reportes/ventas' }]
+    ...(isAdmin || modules.length > 0
+      ? [{ label: 'Reportes' as AdminNavKey, route: reportsRoute, icon: 'document-text-outline' as const }]
+      : []),
+    ...(isAdmin
+      ? [{ label: 'Respaldos' as AdminNavKey, route: '/(admin)/respaldos', icon: 'cloud-upload-outline' as const }]
       : []),
   ];
 
@@ -140,20 +170,39 @@ export default function AdminTopNav({ active, hideLinks = false }: AdminTopNavPr
         accessibilityState={{ selected: isActive }}
         hitSlop={6}
       >
-        <Text style={[styles.navLinkText, isActive && styles.navLinkTextActive]}>
-          {link.label}
-        </Text>
+        <View style={styles.navLinkInner}>
+          <Ionicons
+            name={link.icon}
+            size={16}
+            color={isActive ? PALETTE.white : PALETTE.navText}
+          />
+          <Text style={[styles.navLinkText, isActive && styles.navLinkTextActive]}>
+            {link.label}
+          </Text>
+        </View>
       </TouchableOpacity>
     );
   });
 
+  const homeRoute = isAdmin ? '/(admin)' : '/(collaborator)';
+
   const brand = (
-    <View style={styles.brandRow}>
+    <TouchableOpacity
+      style={styles.brandRow}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.replace(homeRoute as any);
+      }}
+      activeOpacity={0.8}
+      accessibilityRole="link"
+      accessibilityLabel="Ir al panel principal"
+      hitSlop={6}
+    >
       <View style={styles.logoBox}>
         <Text style={styles.logoLetter}>F</Text>
       </View>
       <Text style={styles.brandName}>FIMAZA</Text>
-    </View>
+    </TouchableOpacity>
   );
 
   const rightActions = (
@@ -264,6 +313,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     flexShrink: 0,
+    cursor: 'pointer',
   },
   logoBox: {
     width: 34,
@@ -308,6 +358,11 @@ const styles = StyleSheet.create({
   },
   navLinkActive: {
     backgroundColor: PALETTE.active,
+  },
+  navLinkInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   navLinkText: {
     color: PALETTE.navText,

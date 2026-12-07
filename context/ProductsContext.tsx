@@ -30,6 +30,7 @@ interface ProductsContextType {
     stockActual: number,
     stockMinimo: number,
     stockMaximo?: number,
+    motivo?: string,
   ) => Promise<void>;
   getProductWithVariants: (productId: number) => Producto | undefined;
 }
@@ -273,12 +274,14 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     stockActual: number,
     stockMinimo: number,
     stockMaximo: number = 0,
+    motivo: string = 'Ajuste de inventario',
   ) => {
-    const { data, error } = await supabase.rpc('adjust_inventory', {
+    const { data, error } = await supabase.rpc('adjust_inventory_with_reason', {
       p_variant_id: variantId,
       p_stock_actual: stockActual,
       p_stock_minimo: stockMinimo,
       p_stock_maximo: stockMaximo,
+      p_motivo: motivo,
     });
 
     if (error) throw error;

@@ -85,18 +85,41 @@ test('admin can open all operational modules', async ({ page }) => {
   }
 });
 
-test('admin can export the sales report as CSV', async ({ page }) => {
+test('admin can export the sales report as Excel', async ({ page }) => {
   test.skip(!adminEmail || !adminPassword, 'Admin E2E credentials are not configured');
 
   await login(page, adminEmail!, adminPassword!);
   await expect(page.getByText('Panel principal', { exact: true })).toBeVisible();
   await page.goto('/reportes/ventas');
-  await expect(page.getByText('Reporte de ventas', { exact: true })).toBeVisible();
+  await expect(page.getByText('Reporte de Ventas', { exact: true })).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
-  await page.getByText('Exportar', { exact: true }).click();
+  await page.getByText('Exportar Excel', { exact: true }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^reporte-ventas-.*\.csv$/);
+  expect(download.suggestedFilename()).toMatch(/^reporte-ventas-.*\.xls$/);
+});
+
+test('admin can open the sprint 3 dashboards and reports', async ({ page }) => {
+  test.skip(!adminEmail || !adminPassword, 'Admin E2E credentials are not configured');
+
+  await login(page, adminEmail!, adminPassword!);
+  await expect(page.getByText('Panel principal', { exact: true })).toBeVisible();
+
+  const routes = [
+    ['/dashboards', 'Dashboards'],
+    ['/ventas/dashboard', 'Dashboard de Ventas'],
+    ['/almacen/dashboard', 'Dashboard de Almacén'],
+    ['/compras/dashboard', 'Dashboard de Compras'],
+    ['/reportes/ventas', 'Reporte de Ventas'],
+    ['/reportes/almacen', 'Reporte de Almacén'],
+    ['/reportes/compras', 'Reporte de Compras'],
+    ['/respaldos', 'Respaldos de la Base de Datos'],
+  ] as const;
+
+  for (const [route, title] of routes) {
+    await page.goto(route);
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  }
 });
 
 test('collaborator sees the role screen and cannot access users', async ({ page }) => {

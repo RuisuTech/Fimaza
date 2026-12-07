@@ -13,6 +13,8 @@ export default function AdminLayout() {
       <Stack.Screen name="compras" options={{ headerShown: false }} />
       <Stack.Screen name="almacen" options={{ headerShown: false }} />
       <Stack.Screen name="reportes" options={{ headerShown: false }} />
+      <Stack.Screen name="dashboards" options={{ headerShown: false }} />
+      <Stack.Screen name="respaldos" options={{ headerShown: false }} />
     </Stack>
   );
 }

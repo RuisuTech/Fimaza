@@ -274,8 +274,58 @@ export interface FacturaCompra {
   id_proveedor: number;
   fecha_emision: string;
   fecha_vencimiento?: string;
+  base_imponible: number;
+  igv: number;
   monto: number;
   estado: string;
+  detalles?: FacturaCompraDetalle[];
+}
+
+export interface FacturaCompraDetalle {
+  id: number;
+  id_factura: number;
+  id_variante: number;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+}
+
+// --- Respaldos ---
+
+export interface BackupRecord {
+  id: number;
+  codigo: string;
+  nombre_archivo: string;
+  fecha_creacion: string;
+  tamano_bytes: number;
+  ubicacion: string;
+  estado: 'Válido' | 'Inválido' | 'Restaurado' | 'Error';
+  tipo: 'Manual' | 'Automático' | 'Importado';
+  checksum?: string;
+  created_by?: number;
+  restored_at?: string;
+  restored_by?: number;
+  restore_detail?: string;
+}
+
+export interface BackupPolicy {
+  id: number;
+  frecuencia_horas: number;
+  retencion_dias: number;
+  activo: boolean;
+  updated_at?: string;
+  updated_by?: number;
+}
+
+export interface BackupValidation {
+  valid: boolean;
+  error?: string;
+  version?: number;
+  created_at?: string;
+  tables?: number;
+  rows?: number;
+  checksum?: string;
+  missing_tables?: string[];
 }
 
 // --- Auditoría ---

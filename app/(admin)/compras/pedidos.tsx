@@ -20,6 +20,8 @@ import { useCatalogs } from '@/context/CatalogsContext';
 import { useProducts } from '@/context/ProductsContext';
 import { usePurchases } from '@/context/PurchasesContext';
 import { useSuppliers } from '@/context/SuppliersContext';
+import { useAuth } from '@/context/AuthContext';
+import { useWarehouse } from '@/context/WarehouseContext';
 import { PedidoCompra } from '@/types';
 
 const defaultRequiredDate = () =>
@@ -43,6 +45,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 
 export default function PedidosCompraScreen() {
   const router = useRouter();
+  const { user, isAdmin } = useAuth();
   const { isDesktop } = useAdminLayout();
   const { alert, showAlert, showConfirm, closeAlert, confirmAlert } = useAdminAlert();
   const { suppliers } = useSuppliers();
@@ -57,6 +60,8 @@ export default function PedidosCompraScreen() {
     updatePurchaseOrderStatus,
     refresh,
   } = usePurchases();
+  const { createEntryGuide, nextGuideNumber, entryGuides } = useWarehouse();
+  const canReceiveStock = isAdmin || (user?.modules?.includes('Almacen') ?? false);
   const [provider, setProvider] = useState('');
   const [productId, setProductId] = useState('');
   const [variantId, setVariantId] = useState('');
@@ -121,6 +126,80 @@ export default function PedidosCompraScreen() {
     ]);
     setQty('1');
     setUnitPrice('');
+  };
+
+  const receivePedido = async (row: PedidoCompra, markAttended: boolean) => {
+    const alreadyReceived = entryGuides.some(guide =>
+      guide.observaciones?.includes(row.numero),
+    );
+    if (alreadyReceived) {
+      showAlert(
+        'info',
+        'Entrada ya registrada',
+        `El pedido ${row.numero} ya tiene una guía de entrada registrada.`,
+      );
+      return;
+    }
+
+    const details = purchaseOrderDetails.filter(detail => detail.id_pedido === row.id);
+    if (details.length === 0) {
+      showAlert(
+        'warning',
+        'Pedido sin detalle',
+        'El pedido no tiene líneas para ingresar al almacén.',
+      );
+      return;
+    }
+
+    const numero = await nextGuideNumber('entrada');
+    if (!numero) {
+      showAlert('error', 'Sin numeración', 'No se pudo obtener el número de guía de entrada.');
+      return;
+    }
+
+    const result = await createEntryGuide({
+      numero,
+      fecha: new Date().toISOString().slice(0, 10),
+      providerId: row.id_proveedor,
+      observaciones: `Pedido ${row.numero}`,
+      lines: details.map(detail => ({
+        variantId: detail.id_variante,
+        cantidadEsperada: detail.cantidad,
+        cantidadRecibida: detail.cantidad,
+      })),
+    });
+
+    if (!result.success) {
+      showAlert(
+        'error',
+        'No se pudo registrar la entrada',
+        result.error ?? 'Error al actualizar el inventario.',
+      );
+      return;
+    }
+
+    if (markAttended) {
+      const status = await updatePurchaseOrderStatus(row.id, 'Atendido');
+      if (!status.success) {
+        showAlert(
+          'warning',
+          'Entrada registrada',
+          `El stock se actualizó con la guía ${result.numero ?? numero}, pero no se pudo cambiar el estado del pedido.`,
+        );
+        await refresh();
+        return;
+      }
+    }
+
+    await refresh();
+    showAlert(
+      'success',
+      'Entrada registrada',
+      `Guía ${result.numero ?? numero} creada. El stock del almacén se actualizó con ${details.reduce(
+        (sum, detail) => sum + detail.cantidad,
+        0,
+      )} pares.`,
+    );
   };
 
   const columns: DataTableColumn<PedidoCompra>[] = [
@@ -250,14 +329,22 @@ export default function PedidosCompraScreen() {
             ) : null}
             {row.estado === 'Enviado' ? (
               <AdminButton
-                label="Atendido"
+                label={canReceiveStock ? 'Atender y recibir' : 'Atendido'}
                 size="sm"
                 onPress={() =>
                   showConfirm({
-                    title: 'Marcar pedido atendido',
-                    message: `El pedido ${row.numero} pasará a estado Atendido.`,
-                    confirmText: 'Atendido',
+                    title: canReceiveStock
+                      ? 'Atender pedido e ingresar stock'
+                      : 'Marcar pedido atendido',
+                    message: canReceiveStock
+                      ? `El pedido ${row.numero} pasará a Atendido y se registrará una guía de entrada para actualizar el stock del almacén.`
+                      : `El pedido ${row.numero} pasará a Atendido. El almacén debe registrar la guía de entrada para actualizar el stock.`,
+                    confirmText: canReceiveStock ? 'Atender y recibir' : 'Atendido',
                     onConfirm: async () => {
+                      if (canReceiveStock) {
+                        await receivePedido(row, true);
+                        return;
+                      }
                       const result = await updatePurchaseOrderStatus(row.id, 'Atendido');
                       if (!result.success) {
                         showAlert(
@@ -267,8 +354,29 @@ export default function PedidosCompraScreen() {
                         );
                         return;
                       }
-                      showAlert('success', 'Pedido atendido', `${row.numero} pasó a Atendido.`);
+                      showAlert(
+                        'success',
+                        'Pedido atendido',
+                        `${row.numero} pasó a Atendido. Registra la guía de entrada en Almacén para actualizar el stock.`,
+                      );
                     },
+                  })
+                }
+              />
+            ) : null}
+            {row.estado === 'Atendido' &&
+            canReceiveStock &&
+            !entryGuides.some(guide => guide.observaciones?.includes(row.numero)) ? (
+              <AdminButton
+                label="Registrar entrada"
+                size="sm"
+                variant="secondary"
+                onPress={() =>
+                  showConfirm({
+                    title: 'Registrar entrada del pedido',
+                    message: `Se sumará al stock la mercadería del pedido ${row.numero}. Úsalo solo si aún no registraste esta entrada en almacén.`,
+                    confirmText: 'Registrar',
+                    onConfirm: () => receivePedido(row, false),
                   })
                 }
               />
@@ -284,7 +392,7 @@ export default function PedidosCompraScreen() {
       active="Compras"
       title="Pedidos de compra"
       subtitle="Registra pedidos y da seguimiento a su estado."
-      tabs={comprasTabs('pedidos')}
+      tabs={comprasTabs('pedidos', { isAdmin })}
     >
       <View style={[S.twoColumn, isDesktop && S.twoColumnDesktop]}>
         <View style={S.col40}>
@@ -423,7 +531,7 @@ export default function PedidosCompraScreen() {
               <AdminButton
                 label="Volver"
                 variant="secondary"
-                onPress={() => router.back()}
+                onPress={() => router.replace('/(admin)/compras/pedidos' as any)}
               />
             </View>
           </AdminCard>

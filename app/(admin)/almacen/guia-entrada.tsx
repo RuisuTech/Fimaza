@@ -368,7 +368,7 @@ export default function GuiaEntradaScreen() {
               label="Volver"
               variant="secondary"
               fullWidth
-              onPress={() => router.back()}
+              onPress={() => router.replace('/(admin)/almacen/inventario' as any)}
             />
           </AdminCard>
         </View>
