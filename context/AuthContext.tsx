@@ -4,10 +4,12 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { useGuest } from '@/context/GuestContext';
 import { User, Empleado } from '@/types';
 
 interface AuthContextType {
@@ -45,6 +47,17 @@ const buildSessionUser = (employee: Empleado): User => ({
 const LOCKED_MESSAGE =
   'Demasiados intentos fallidos. Tu acceso está bloqueado temporalmente. Intenta de nuevo en unos minutos.';
 
+const GUEST_USER: User = {
+  id: '1',
+  email: 'invitado@fimaza.local',
+  password: '',
+  name: 'Invitado Demo',
+  role: 'admin',
+  cargoId: 1,
+  employeeId: 1,
+  modules: ['Ventas', 'Compras', 'Almacen'],
+};
+
 async function getMyProfile(): Promise<Empleado | null> {
   const { data, error } = await supabase.rpc('get_my_profile');
   if (error) return null;
@@ -76,57 +89,80 @@ async function getPasswordExpired(): Promise<boolean> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { isGuestMode, isReady: isGuestReady, guestRevision, exitGuestMode } = useGuest();
+  const [realUser, setRealUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [mustChangePassword, setMustChangePassword] = useState(false);
+
+  const guestUser = useMemo<User | null>(
+    () => (isGuestMode ? { ...GUEST_USER, modules: [...(GUEST_USER.modules ?? [])] } : null),
+    [isGuestMode, guestRevision],
+  );
+  const user = isGuestMode ? guestUser : realUser;
+  const isLoading = !isGuestReady || (!isGuestMode && authLoading);
+  const effectiveMustChangePassword = isGuestMode ? false : mustChangePassword;
 
   const loadUser = useCallback(async () => {
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
-        setUser(null);
+        setRealUser(null);
         setMustChangePassword(false);
         return;
       }
       const profile = await getMyProfile();
       if (!profile || !profile.estado) {
         await supabase.auth.signOut();
-        setUser(null);
+        setRealUser(null);
         setMustChangePassword(false);
         return;
       }
       const modules = await getMyModules();
       const passwordExpired = await getPasswordExpired();
-      setUser({ ...buildSessionUser(profile), modules });
+      setRealUser({ ...buildSessionUser(profile), modules });
       setMustChangePassword(passwordExpired);
     } catch {
-      setUser(null);
+      setRealUser(null);
       setMustChangePassword(false);
     } finally {
-      setIsLoading(false);
+      setAuthLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadUser();
+    if (!isGuestReady) return;
+    if (isGuestMode) {
+      setAuthLoading(false);
+      return;
+    }
+
+    setAuthLoading(true);
+    void loadUser();
 
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) setUser(null);
+      if (!session) setRealUser(null);
     });
     const appStateSubscription = AppState.addEventListener('change', state => {
-      if (state === 'active') loadUser();
+      if (state === 'active') void loadUser();
     });
 
     return () => {
       data.subscription.unsubscribe();
       appStateSubscription.remove();
     };
-  }, [loadUser]);
+  }, [isGuestReady, isGuestMode, loadUser]);
 
   const login = async (
     identifier: string,
     password: string,
   ): Promise<{ success: boolean; error?: string; user?: User }> => {
+    if (isGuestMode) {
+      return {
+        success: false,
+        error: 'Estás en una sesión de invitado. Sal de la sesión para ingresar con tu cuenta.',
+      };
+    }
+
     const normalized = identifier.trim();
 
     let email: string | null = null;
@@ -207,7 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       p_tipo_accion: 'LOGIN',
       p_detalle: `Inicio de sesión (${nextUser.role})`,
     });
-    setUser(nextUser);
+    setRealUser(nextUser);
     setMustChangePassword(passwordExpired);
     return { success: true, user: nextUser };
   };
@@ -215,6 +251,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changePassword = async (
     password: string,
   ): Promise<{ success: boolean; error?: string }> => {
+    if (isGuestMode) return { success: true };
+
     const { error } = await supabase.auth.updateUser({ password });
     if (error) return { success: false, error: error.message };
 
@@ -226,12 +264,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    if (isGuestMode) {
+      await exitGuestMode();
+      setRealUser(null);
+      setMustChangePassword(false);
+      return;
+    }
+
     void supabase.rpc('log_audit', {
       p_tipo_accion: 'LOGOUT',
       p_detalle: 'Cierre de sesión',
     });
     await supabase.auth.signOut();
-    setUser(null);
+    setRealUser(null);
     setMustChangePassword(false);
   };
 
@@ -240,7 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isLoading,
-        mustChangePassword,
+        mustChangePassword: effectiveMustChangePassword,
         login,
         changePassword,
         logout,

@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
+import { createGuestClient } from '@/lib/guest/guestClient';
+import { isGuestModeActive } from '@/lib/guest/guestStore';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -18,7 +20,7 @@ const memoryStorage = {
 const authStorage =
   Platform.OS === 'web' && typeof window === 'undefined' ? memoryStorage : AsyncStorage;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+const realSupabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: authStorage as any,
     persistSession: true,
@@ -26,3 +28,17 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: Platform.OS === 'web' && typeof window !== 'undefined',
   },
 });
+
+export const supabase = new Proxy(realSupabase, {
+  get(target, property, receiver) {
+    if (isGuestModeActive()) {
+      const guest = createGuestClient() as any;
+      if (property in guest) {
+        const value = guest[property];
+        return typeof value === 'function' ? value.bind(guest) : value;
+      }
+    }
+    const value = Reflect.get(target, property, receiver);
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
+}) as typeof realSupabase;

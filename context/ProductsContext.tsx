@@ -46,6 +46,7 @@ function mapProduct(row: any): Producto {
     nombre: row.nombre,
     descripcion: row.descripcion ?? undefined,
     fecha_vencimiento: row.fecha_vencimiento ?? undefined,
+    imagen_url: row.imagen_url ?? undefined,
     estado: Boolean(row.estado),
   };
 }

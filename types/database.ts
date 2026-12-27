@@ -91,6 +91,7 @@ export interface Producto {
   nombre: string;
   descripcion?: string;
   fecha_vencimiento?: string;
+  imagen_url?: string;
   estado: boolean;
   // Resolved
   marca?: Marca;

@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@/context/AuthContext';
+import { useGuest } from '@/context/GuestContext';
 import { useActivity } from '@/context/ActivityContext';
 import { Spacing, BorderRadius, FontSize, FontWeight, Shadows, TouchTarget } from '@/constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,10 +56,12 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [usuarioFocused, setUsuarioFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const { login } = useAuth();
+  const { enterAsGuest } = useGuest();
   const { log } = useActivity();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -91,6 +94,21 @@ export default function LoginScreen() {
       setError('No se pudo iniciar sesión. Inténtalo de nuevo.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGuest = async () => {
+    if (guestLoading || loading) return;
+    setGuestLoading(true);
+    setError('');
+    try {
+      await enterAsGuest();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError('No se pudo iniciar la sesión de invitado. Inténtalo de nuevo.');
+    } finally {
+      setGuestLoading(false);
     }
   };
 
@@ -243,6 +261,34 @@ export default function LoginScreen() {
                 <Text style={styles.submitButtonText}>Ingresar</Text>
               )}
             </TouchableOpacity>
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>o</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.guestButton, guestLoading && styles.submitButtonDisabled]}
+              onPress={handleGuest}
+              disabled={guestLoading || loading}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Entrar como invitado"
+              accessibilityState={{ disabled: guestLoading || loading, busy: guestLoading }}
+            >
+              {guestLoading ? (
+                <ActivityIndicator color={PALETTE.button} size="small" />
+              ) : (
+                <>
+                  <Ionicons name="person-add-outline" size={18} color={PALETTE.button} />
+                  <Text style={styles.guestButtonText}>Entrar como invitado</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            <Text style={styles.guestHint}>
+              Explora la app con datos de ejemplo sin modificar la base real.
+            </Text>
 
             <TouchableOpacity
               onPress={() => router.push('/forgot-password')}
@@ -493,6 +539,47 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e5e7eb',
+  },
+  dividerText: {
+    color: PALETTE.subtext,
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.medium,
+  },
+  guestButton: {
+    height: TouchTarget.comfortable,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: PALETTE.button,
+    backgroundColor: '#EFF6FF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    cursor: 'pointer',
+  },
+  guestButtonText: {
+    color: PALETTE.button,
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+  },
+  guestHint: {
+    color: PALETTE.subtext,
+    fontSize: FontSize.xs,
+    lineHeight: 16,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
   },
   forgotButton: {
     alignSelf: 'center',

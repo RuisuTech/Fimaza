@@ -3,6 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { GuestProvider, useGuest } from '@/context/GuestContext';
+import GuestBanner from '@/components/GuestBanner';
 import { ProductsProvider } from '@/context/ProductsContext';
 import { ActivityProvider } from '@/context/ActivityContext';
 import { SettingsProvider } from '@/context/SettingsContext';
@@ -19,6 +21,7 @@ import { canAccessAdminSection } from '@/lib/modules';
 
 function RootLayoutNav() {
   const { user, isLoading, mustChangePassword } = useAuth();
+  const { isGuestMode } = useGuest();
   const segments = useSegments();
   const router = useRouter();
 
@@ -71,45 +74,52 @@ function RootLayoutNav() {
   }
 
   return (
-    <Stack>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
-      <Stack.Screen name="reset-password" options={{ headerShown: false }} />
-      <Stack.Screen name="change-password" options={{ headerShown: false }} />
-      <Stack.Screen name="(admin)" options={{ headerShown: false }} />
-      <Stack.Screen name="(collaborator)" options={{ headerShown: false }} />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      {isGuestMode ? <GuestBanner /> : null}
+      <View style={{ flex: 1 }}>
+        <Stack>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
+          <Stack.Screen name="reset-password" options={{ headerShown: false }} />
+          <Stack.Screen name="change-password" options={{ headerShown: false }} />
+          <Stack.Screen name="(admin)" options={{ headerShown: false }} />
+          <Stack.Screen name="(collaborator)" options={{ headerShown: false }} />
+        </Stack>
+      </View>
+    </View>
   );
 }
 
 export default function RootLayout() {
   return (
     <AppErrorBoundary>
-      <AuthProvider>
-        <CatalogsProvider>
-          <UsersProvider>
-            <ClientsProvider>
-              <SuppliersProvider>
-                <SettingsProvider>
-                  <ActivityProvider>
-                    <ProductsProvider>
-                      <SalesProvider>
-                        <WarehouseProvider>
-                          <PurchasesProvider>
-                            <RootLayoutNav />
-                            <StatusBar style="auto" />
-                          </PurchasesProvider>
-                        </WarehouseProvider>
-                      </SalesProvider>
-                    </ProductsProvider>
-                  </ActivityProvider>
-                </SettingsProvider>
-              </SuppliersProvider>
-            </ClientsProvider>
-          </UsersProvider>
-        </CatalogsProvider>
-      </AuthProvider>
+      <GuestProvider>
+        <AuthProvider>
+          <CatalogsProvider>
+            <UsersProvider>
+              <ClientsProvider>
+                <SuppliersProvider>
+                  <SettingsProvider>
+                    <ActivityProvider>
+                      <ProductsProvider>
+                        <SalesProvider>
+                          <WarehouseProvider>
+                            <PurchasesProvider>
+                              <RootLayoutNav />
+                              <StatusBar style="auto" />
+                            </PurchasesProvider>
+                          </WarehouseProvider>
+                        </SalesProvider>
+                      </ProductsProvider>
+                    </ActivityProvider>
+                  </SettingsProvider>
+                </SuppliersProvider>
+              </ClientsProvider>
+            </UsersProvider>
+          </CatalogsProvider>
+        </AuthProvider>
+      </GuestProvider>
     </AppErrorBoundary>
   );
 }
